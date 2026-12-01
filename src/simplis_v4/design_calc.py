@@ -699,6 +699,8 @@ def poly_roots_durand_kerner(coeffs: Sequence[float | complex], *, max_iter: int
 
 def _eval_plant_at_fc(plant_spec: Mapping[str, Any], fc_hz: float) -> tuple[float, float, float | None]:
     """Return `(gain_db, phase_deg, f_rhpz_hz)` of `plant_spec` at `fc_hz`."""
+    if "plant_spec" in plant_spec and isinstance(plant_spec["plant_spec"], Mapping):
+        plant_spec = plant_spec["plant_spec"]
     if "gain_db" in plant_spec and "phase_deg" in plant_spec:
         return float(plant_spec["gain_db"]), float(plant_spec["phase_deg"]), plant_spec.get("f_rhpz_hz")
 

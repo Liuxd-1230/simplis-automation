@@ -417,6 +417,12 @@ class TestDesignCalc(unittest.TestCase):
         self.assertTrue(dpid["poles_stable"])
         self.assertAlmostEqual(dpid["plant_gain_db"] + dpid["achieved_comp_gain_db"], 0.0, places=2)
         self.assertAlmostEqual(dpid["achieved_pm_deg"], 55.0, places=1)
+        # Also verify passing full sizing dict directly unwraps plant_spec automatically
+        dpid_from_full = design_calc.synthesize_compensator(
+            buck, fc_hz=30e3, pm_target_deg=55.0, comp_type="digital_pid", fs_hz=500e3, delay_s=1e-6,
+        )
+        self.assertAlmostEqual(dpid_from_full["plant_gain_db"], dpid["plant_gain_db"], places=6)
+        self.assertEqual(dpid_from_full["b"], dpid["b"])
 
     def test_pcm_slope_acot_stability_and_verification_matrix(self) -> None:
         # D = 0.7 -> unstable with zero slope, stable with Se = 0.6 * Sf
