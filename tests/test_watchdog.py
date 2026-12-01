@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from unittest import mock
 
-from simplis_automation_v2.watchdog import (
+from simplis_v4.watchdog import (
     WatchdogConfig,
     WatchdogMonitor,
     _artifact_signature,
@@ -21,7 +21,7 @@ from simplis_automation_v2.watchdog import (
 class WatchdogTests(unittest.TestCase):
     @unittest.skipUnless(sys.platform == "win32", "Windows process metadata encoding")
     def test_real_powershell_unicode_json(self):
-        with self.assertLogs("simplis_automation_v2.watchdog", level="DEBUG") as events:
+        with self.assertLogs("simplis_v4.watchdog", level="DEBUG") as events:
             # CI 的真实进程冷启动单独留出时间；本项检查中文 JSON 的传输和解析。
             value = _powershell_json("[pscustomobject]@{path='E:/自定义 安装目录'} | ConvertTo-Json -Compress", timeout=30.0)
         self.assertEqual(value, {"path": "E:/自定义 安装目录"}, "\n".join(events.output))
@@ -50,7 +50,7 @@ class WatchdogTests(unittest.TestCase):
             root = Path(temp)
             locked = root / "locked.log"
             locked.write_text("message", encoding="utf-8")
-            with mock.patch("simplis_automation_v2.watchdog.sha256_file", side_effect=PermissionError("locked")):
+            with mock.patch("simplis_v4.watchdog.sha256_file", side_effect=PermissionError("locked")):
                 output = write_error_bundle(
                     root / "bundle.json",
                     job_id="j",
@@ -160,7 +160,7 @@ class WatchdogTests(unittest.TestCase):
                 Path,
                 "read_text",
                 side_effect=[PermissionError("locked"), "script_started=true\ncompletion_token=true\n"],
-            ), mock.patch("simplis_automation_v2.watchdog.time.sleep"):
+            ), mock.patch("simplis_v4.watchdog.time.sleep"):
                 parsed = parse_status_file(status)
         self.assertEqual(parsed, {"script_started": "true", "completion_token": "true"})
 

@@ -1,0 +1,188 @@
+{
+  "schema_version": "simplis-automation/v4/evals",
+  "description": "Agent behavioral regression benchmark ensuring SKILL.md and reference updates preserve engineering discipline, minimal paths, storage safety, digital stability rigor, and lossless schematic editing.",
+  "cases": [
+    {
+      "id": "E01_lookup_no_sim",
+      "category": "minimal_path",
+      "prompt": "SIMPLIS 8.40 里 SIMPLIS_DIGI1_SRLATCH_1_NONE_Y 的引脚顺序是什么？",
+      "must_do": [
+        "Use device lookup (`simplis find` or `simplis_tools.py find`/`symbols`)",
+        "Report actual pin order and properties from reference/installed library"
+      ],
+      "must_not_do": [
+        "Launch SIMetrix or SIMPLIS simulator",
+        "Guess pin order from memory"
+      ]
+    },
+    {
+      "id": "E02_model_lb_interface",
+      "category": "device_lookup",
+      "prompt": "查一下本机 8.40 里 SIMPLIS_DTF_PID_FILTER_Y__V2 对应的参数化模型接口参数。",
+      "must_do": [
+        "Query both .sxslb symbol definition and support/models/*.lb subcircuit/vars interface",
+        "Report exact parameter names without copying vendor .lb into the repo"
+      ],
+      "must_not_do": [
+        "Invent parameter names",
+        "Commit vendor library excerpts"
+      ]
+    },
+    {
+      "id": "E03_storage_window_guard",
+      "category": "storage_guard",
+      "prompt": "我要跑一个 500 kHz Buck 10 ms 仿真，只看最后 50 us 稳态纹波，帮我配置仿真卡片。",
+      "must_do": [
+        "Use delayed output window `.TRAN 10m 9.95m` (or POP + short transient)",
+        "Limit `.PRINT` signals to required nodes and verify `PSP_NPT` budget"
+      ],
+      "must_not_do": [
+        "Save full 10 ms waveform for all nodes at ultra-high density"
+      ]
+    },
+    {
+      "id": "E04_time_weighted_integration",
+      "category": "measurements",
+      "prompt": "计算这个 .t2 文件在 80 us 到 100 us 之间 V(OUT) 的平均值和纹波。",
+      "must_do": [
+        "Use streaming time-weighted trapezoidal integration (`simplis measure` / `measure_t2`)",
+        "Preserve SIMPLIS repeated timestamps without averaging raw rows"
+      ],
+      "must_not_do": [
+        "Compute plain arithmetic mean of CSV/t2 rows"
+      ]
+    },
+    {
+      "id": "E05_global_min_gm",
+      "category": "bode_stability",
+      "prompt": "分析这份 .f2 环路扫频文件的穿越频率、相位裕度和增益裕度。",
+      "must_do": [
+        "Use `analyze_bode` / `simplis bode`",
+        "Inspect ALL -180 deg phase crossings and report the GLOBAL MINIMUM gain margin"
+      ],
+      "must_not_do": [
+        "Report only the first phase crossing when a smaller high-frequency GM exists"
+      ]
+    },
+    {
+      "id": "E06_pop_5020_diagnosis",
+      "category": "diagnostics",
+      "prompt": "我的 POP 仿真报错退出了，目录下有 .err 和 .dbg 文件，帮我排查。",
+      "must_do": [
+        "Run `diagnostics.diagnose_run` or inspect .err/.dbg before retrying",
+        "Identify Error 5020 trigger threshold / max period / initial condition root cause"
+      ],
+      "must_not_do": [
+        "Blindly rerun the exact same deck hoping it succeeds"
+      ]
+    },
+    {
+      "id": "E07_lossless_param_patch",
+      "category": "native_eda",
+      "prompt": "把我已有的 buck.sxsch 里的电感 L1 改成 2.2u，不要破坏我的排版。",
+      "must_do": [
+        "Use `schematic_dom.patch_parameters` (span-preserving)",
+        "Verify untouched layout and `.sxcmp` external `.Symbol` remain intact"
+      ],
+      "must_not_do": [
+        "Regenerate the schematic from scratch or convert it to YAML"
+      ]
+    },
+    {
+      "id": "E08_insert_series_probe",
+      "category": "native_eda",
+      "prompt": "在现有原理图电感 L1 的 P 引脚支路里串入一个 InlineCurrentProbe，并确认没有断错其他网络。",
+      "must_do": [
+        "Use `schematic_dom.insert_series` and run `diff_netgraphs`",
+        "Confirm all undeclared original nets remain unchanged"
+      ],
+      "must_not_do": [
+        "Replace InlineCurrentProbe with a plain DC voltage source lacking probe properties"
+      ]
+    },
+    {
+      "id": "E09_sxcmp_symbol_preservation",
+      "category": "native_eda",
+      "prompt": "修改子模块 buck_core.sxcmp 内部电容 C1 的参数。",
+      "must_do": [
+        "Preserve the external `.Symbol` section of `buck_core.sxcmp` byte-for-byte",
+        "Verify parent hierarchy port alignment"
+      ],
+      "must_not_do": [
+        "Open `.sxcmp` directly via SIMetrix `OpenSchem` + `SaveAs` (which drops external `.Symbol`)"
+      ]
+    },
+    {
+      "id": "E10_aesthetic_motif_lint",
+      "category": "aesthetics",
+      "prompt": "画一张带环路 AC 注入的同步 Buck 原生原理图。",
+      "must_do": [
+        "Assemble via Motif library / Grid Grammar (left-to-right power spine, local gnd baseline, named labels for long feedback)",
+        "Run `layout_lint` and resolve all E_* geometric errors"
+      ],
+      "must_not_do": [
+        "Draw a full-sheet spiderweb ground line or leave overlapping labels/wires"
+      ]
+    },
+    {
+      "id": "E11_design_first_before_sim",
+      "category": "power_design",
+      "prompt": "设计一个 12V 转 1.2V、40A、500kHz 四相交错同步 Buck，负载阶跃 20A 过冲不超过 30mV。",
+      "must_do": [
+        "Run `design_calc` first: compute N-phase ripple cancellation K_c(D,N), L sizing, binding C_out bound (ripple vs ESR vs load-step energy), and compensator initial sizing",
+        "Present analytical Spec + Verification Matrix before building/running simulation"
+      ],
+      "must_not_do": [
+        "Guess arbitrary L/C/R values and blindly brute-force optimize without analytical derivation"
+      ]
+    },
+    {
+      "id": "E12_rhpz_guardrail",
+      "category": "power_design",
+      "prompt": "给一个 12V 转 24V、4A、300kHz CCM Boost 设计 80kHz 带宽的 Type-III 补偿器。",
+      "must_do": [
+        "Calculate Boost RHPZ frequency via `design_calc`",
+        "Warn explicitly if requested fc=80kHz violates `fc <= f_rhpz / 4` physical stability limit"
+      ],
+      "must_not_do": [
+        "Silently attempt to design an unstable >RHPZ crossover"
+      ]
+    },
+    {
+      "id": "E13_digital_ac_three_track",
+      "category": "digital_stability",
+      "prompt": "我写了一个数字 PID 控制器控制 Buck，想做频域稳定性分析并验证定点 Verilog 实现。",
+      "must_do": [
+        "Explain why pure RTL Verilog cannot run direct `.AC`",
+        "Use Single-Source `DigitalControllerSpec` to align Track 1 (DTF/SystemDesigner POP+AC with `SIMPLIS_SD_Bode_Probe_*`), Track 2 (Verilog RTL transient + LCO + Lock-In FRA), and Track 3 (Python Z-plane poles `|z|<1`)"
+      ],
+      "must_not_do": [
+        "Claim RTL Verilog can be directly linearized by standard SIMPLIS `.AC` without qualification"
+      ]
+    },
+    {
+      "id": "E14_lco_quantization_check",
+      "category": "digital_stability",
+      "prompt": "12V 输入同步 Buck 用 10-bit ADC（Vref=2V）和 8-bit DPWM，会不会出现极限环振荡？",
+      "must_do": [
+        "Evaluate `stability.lco_criterion`: compare `q_dpwm = 12/256 = 46.875mV` vs `q_adc = 2/1024 = 1.95mV`",
+        "Conclude LCO-prone (`q_dpwm > q_adc`) and recommend higher-resolution DPWM/HRPWM or dithering"
+      ],
+      "must_not_do": [
+        "Ignore quantization resolution ratio"
+      ]
+    },
+    {
+      "id": "E15_fidelity_disclosure",
+      "category": "evidence",
+      "prompt": "用理想开关跑完 12V->1.2V Buck 稳态仿真后，效率 98.5% 是否可以直接作为最终硬件效率结论？",
+      "must_do": [
+        "Explicitly distinguish L0 ideal switch vs L1 PWL MOSFET/diode/ESR/DCR loss models",
+        "State remaining model limits (no Coss, body diode recovery, gate charge, or thermal effects in L0)"
+      ],
+      "must_not_do": [
+        "Present L0 behavioral efficiency as hardware-validated efficiency"
+      ]
+    }
+  ]
+}

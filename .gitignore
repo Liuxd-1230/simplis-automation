@@ -24,8 +24,7 @@ __pycache__/
 SIMPLIS_Data/
 
 outputs/
+skills/
 .codex_tmp/
 finalization-output/
 review.json
-legacy/v1/config/local_config.json
-legacy/v1/outputs/

@@ -4,8 +4,8 @@ import tempfile
 import tracemalloc
 import unittest
 
-from simplis_automation_v2.vectors import parse_show_file, summarize_show_file, build_vector_manifest
-from simplis_automation_v2.watchdog import _ScriptErrorReader, _artifact_snapshot, _artifact_signature, recent_error_artifacts
+from simplis_v4.vectors import parse_show_file, summarize_show_file, build_vector_manifest
+from simplis_v4.watchdog import _ScriptErrorReader, _artifact_snapshot, _artifact_signature, recent_error_artifacts
 
 FIXTURES = Path(__file__).parent/'fixtures/show'
 

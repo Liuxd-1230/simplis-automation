@@ -1,0 +1,512 @@
+{
+  "schema": 1,
+  "grid_unit": 120,
+  "bands": {
+    "power": { "y_origin": 0, "description": "Top band: left-to-right horizontal power spine with aligned local grounds" },
+    "sense": { "y_origin": 2400, "description": "Middle band: loop injection, Bode/Zout probes, and POP triggers" },
+    "control": { "y_origin": 4800, "description": "Bottom band: analog/Laplace/DTF compensators and gate drivers" }
+  },
+  "motifs": {
+    "sync_half_bridge": {
+      "band": "power",
+      "description": "Synchronous half-bridge power stage (HS + LS switches with aligned local grounds)",
+      "width": 1200,
+      "height": 1440,
+      "ground_y": 1200,
+      "anchors": {
+        "VIN": { "x": 0, "y": 0, "side": "left", "default_net": "VIN" },
+        "SW": { "x": 1200, "y": 480, "side": "right", "default_net": "SW" },
+        "PWM_HS": { "x": 0, "y": 120, "side": "left", "default_net": "PWM_HS" },
+        "PWM_LS": { "x": 0, "y": 840, "side": "left", "default_net": "PWM_LS" }
+      },
+      "instances": [
+        {
+          "id": "Q_HS",
+          "symbol": "simplis_prim_vcswitch",
+          "x": 600,
+          "y": 0,
+          "orient": "N0",
+          "ref_prefix": "S_HS",
+          "props": {
+            "RON": "0.01",
+            "ROFF": "100Meg",
+            "THRESHOLD": "2.5",
+            "HYSTWD": "0.01",
+            "VALUE": "ROFF=100Meg RON=0.01 THRESHOLD=2.5 HYSTWD=0.01 IC='OPEN' LOGIC='POS'"
+          },
+          "visible_props": ["REF"]
+        },
+        {
+          "id": "Q_LS",
+          "symbol": "simplis_prim_vcswitch",
+          "x": 600,
+          "y": 720,
+          "orient": "N0",
+          "ref_prefix": "S_LS",
+          "props": {
+            "RON": "0.005",
+            "ROFF": "100Meg",
+            "THRESHOLD": "2.5",
+            "HYSTWD": "0.01",
+            "VALUE": "ROFF=100Meg RON=0.005 THRESHOLD=2.5 HYSTWD=0.01 IC='OPEN' LOGIC='POS'"
+          },
+          "visible_props": ["REF"]
+        },
+        { "id": "GND_HS_CN", "symbol": "gnd", "x": 240, "y": 360, "orient": "N0", "ref_prefix": null, "props": {}, "visible_props": [] },
+        { "id": "GND_LS_CN", "symbol": "gnd", "x": 240, "y": 1200, "orient": "N0", "ref_prefix": null, "props": {}, "visible_props": [] },
+        { "id": "GND_LS", "symbol": "gnd", "x": 600, "y": 1200, "orient": "N0", "ref_prefix": null, "props": {}, "visible_props": [] }
+      ],
+      "wires": [
+        [0, 0, 600, 0],
+        [600, 360, 600, 480],
+        [600, 480, 600, 720],
+        [600, 480, 1200, 480],
+        [0, 120, 360, 120],
+        [360, 240, 240, 240],
+        [240, 240, 240, 360],
+        [0, 840, 360, 840],
+        [360, 960, 240, 960],
+        [240, 960, 240, 1200],
+        [600, 1080, 600, 1200]
+      ]
+    },
+    "four_switch_bb_bridge": {
+      "band": "power",
+      "description": "Four-switch non-inverting Buck-Boost bridge with horizontal inductor spine",
+      "width": 2640,
+      "height": 1440,
+      "ground_y": 1200,
+      "anchors": {
+        "VIN": { "x": 0, "y": 0, "side": "left", "default_net": "VIN" },
+        "VOUT": { "x": 2640, "y": 0, "side": "right", "default_net": "VOUT" },
+        "G1": { "x": 0, "y": 120, "side": "left", "default_net": "G1" },
+        "G2": { "x": 0, "y": 840, "side": "left", "default_net": "G2" },
+        "G3": { "x": 2640, "y": 120, "side": "right", "default_net": "G3" },
+        "G4": { "x": 2640, "y": 840, "side": "right", "default_net": "G4" }
+      },
+      "instances": [
+        {
+          "id": "Q1",
+          "symbol": "simplis_prim_vcswitch",
+          "x": 600,
+          "y": 0,
+          "orient": "N0",
+          "ref_prefix": "S1",
+          "props": { "VALUE": "ROFF=100Meg RON=0.01 THRESHOLD=2.5 HYSTWD=0.01 IC='OPEN' LOGIC='POS'" },
+          "visible_props": ["REF"]
+        },
+        {
+          "id": "Q2",
+          "symbol": "simplis_prim_vcswitch",
+          "x": 600,
+          "y": 720,
+          "orient": "N0",
+          "ref_prefix": "S2",
+          "props": { "VALUE": "ROFF=100Meg RON=0.01 THRESHOLD=2.5 HYSTWD=0.01 IC='OPEN' LOGIC='POS'" },
+          "visible_props": ["REF"]
+        },
+        {
+          "id": "L_BB",
+          "symbol": "ind",
+          "x": 1080,
+          "y": 480,
+          "orient": "N0",
+          "ref_prefix": "L_BB",
+          "props": { "VALUE": "4.7u" },
+          "visible_props": ["REF", "VALUE"]
+        },
+        {
+          "id": "Q3",
+          "symbol": "simplis_prim_vcswitch",
+          "x": 2040,
+          "y": 0,
+          "orient": "M0",
+          "ref_prefix": "S3",
+          "props": { "VALUE": "ROFF=100Meg RON=0.01 THRESHOLD=2.5 HYSTWD=0.01 IC='OPEN' LOGIC='POS'" },
+          "visible_props": ["REF"]
+        },
+        {
+          "id": "Q4",
+          "symbol": "simplis_prim_vcswitch",
+          "x": 2040,
+          "y": 720,
+          "orient": "M0",
+          "ref_prefix": "S4",
+          "props": { "VALUE": "ROFF=100Meg RON=0.01 THRESHOLD=2.5 HYSTWD=0.01 IC='OPEN' LOGIC='POS'" },
+          "visible_props": ["REF"]
+        },
+        { "id": "GND_Q1", "symbol": "gnd", "x": 240, "y": 360, "orient": "N0", "ref_prefix": null, "props": {}, "visible_props": [] },
+        { "id": "GND_Q2_CN", "symbol": "gnd", "x": 240, "y": 1200, "orient": "N0", "ref_prefix": null, "props": {}, "visible_props": [] },
+        { "id": "GND_Q2", "symbol": "gnd", "x": 600, "y": 1200, "orient": "N0", "ref_prefix": null, "props": {}, "visible_props": [] },
+        { "id": "GND_Q3", "symbol": "gnd", "x": 2400, "y": 360, "orient": "N0", "ref_prefix": null, "props": {}, "visible_props": [] },
+        { "id": "GND_Q4_CN", "symbol": "gnd", "x": 2400, "y": 1200, "orient": "N0", "ref_prefix": null, "props": {}, "visible_props": [] },
+        { "id": "GND_Q4", "symbol": "gnd", "x": 2040, "y": 1200, "orient": "N0", "ref_prefix": null, "props": {}, "visible_props": [] }
+      ],
+      "wires": [
+        [0, 0, 600, 0],
+        [600, 360, 600, 480],
+        [600, 480, 600, 720],
+        [600, 480, 1080, 480],
+        [1560, 480, 2040, 480],
+        [2040, 360, 2040, 480],
+        [2040, 480, 2040, 720],
+        [2040, 0, 2640, 0],
+        [0, 120, 360, 120],
+        [360, 240, 240, 240],
+        [240, 240, 240, 360],
+        [0, 840, 360, 840],
+        [360, 960, 240, 960],
+        [240, 960, 240, 1200],
+        [600, 1080, 600, 1200],
+        [2280, 120, 2640, 120],
+        [2280, 240, 2400, 240],
+        [2400, 240, 2400, 360],
+        [2280, 840, 2640, 840],
+        [2280, 960, 2400, 960],
+        [2400, 960, 2400, 1200],
+        [2040, 1080, 2040, 1200]
+      ]
+    },
+    "lc_output_stage": {
+      "band": "power",
+      "description": "Output LC filter with inline inductor current probe, ESR branch, and resistive load",
+      "width": 2400,
+      "height": 1680,
+      "ground_y": 1440,
+      "anchors": {
+        "SW": { "x": 0, "y": 480, "side": "left", "default_net": "SW" },
+        "VOUT": { "x": 2400, "y": 480, "side": "right", "default_net": "VOUT" }
+      },
+      "instances": [
+        { "id": "L1", "symbol": "ind", "x": 240, "y": 480, "orient": "N0", "ref_prefix": "L", "props": { "VALUE": "2.2u" }, "visible_props": ["REF", "VALUE"] },
+        { "id": "IPRB_L", "symbol": "InlineCurrentProbe", "x": 960, "y": 480, "orient": "N0", "ref_prefix": "IPRB_L", "props": { "LABEL": "IL" }, "visible_props": ["REF"] },
+        { "id": "COUT", "symbol": "cap", "x": 1560, "y": 600, "orient": "N0", "ref_prefix": "COUT", "props": { "VALUE": "100u" }, "visible_props": ["REF", "VALUE"] },
+        { "id": "RESR", "symbol": "res", "x": 1560, "y": 960, "orient": "N0", "ref_prefix": "RESR", "props": { "VALUE": "5m" }, "visible_props": ["REF", "VALUE"] },
+        { "id": "RLOAD", "symbol": "res", "x": 2160, "y": 720, "orient": "N0", "ref_prefix": "RLOAD", "props": { "VALUE": "1" }, "visible_props": ["REF", "VALUE"] },
+        { "id": "GND_C", "symbol": "gnd", "x": 1560, "y": 1440, "orient": "N0", "ref_prefix": null, "props": {}, "visible_props": [] },
+        { "id": "GND_R", "symbol": "gnd", "x": 2160, "y": 1440, "orient": "N0", "ref_prefix": null, "props": {}, "visible_props": [] }
+      ],
+      "wires": [
+        [0, 480, 240, 480],
+        [720, 480, 960, 480],
+        [1200, 480, 1560, 480],
+        [1560, 480, 1560, 600],
+        [1560, 840, 1560, 960],
+        [1560, 1320, 1560, 1440],
+        [1560, 480, 2160, 480],
+        [2160, 480, 2160, 720],
+        [2160, 1080, 2160, 1440],
+        [2160, 480, 2400, 480]
+      ]
+    },
+    "input_emi_filter": {
+      "band": "power",
+      "description": "Input EMI LC filter with parallel RC Middlebrook damping leg",
+      "width": 1920,
+      "height": 1440,
+      "ground_y": 1200,
+      "anchors": {
+        "VIN_RAW": { "x": 0, "y": 0, "side": "left", "default_net": "VIN_RAW" },
+        "VIN_FILT": { "x": 1920, "y": 0, "side": "right", "default_net": "VIN" }
+      },
+      "instances": [
+        { "id": "LF", "symbol": "ind", "x": 240, "y": 0, "orient": "N0", "ref_prefix": "LF", "props": { "VALUE": "1u" }, "visible_props": ["REF", "VALUE"] },
+        { "id": "CIN", "symbol": "cap", "x": 1080, "y": 360, "orient": "N0", "ref_prefix": "CIN", "props": { "VALUE": "22u" }, "visible_props": ["REF", "VALUE"] },
+        { "id": "CDAMP", "symbol": "cap", "x": 1560, "y": 240, "orient": "N0", "ref_prefix": "CDAMP", "props": { "VALUE": "100u" }, "visible_props": ["REF", "VALUE"] },
+        { "id": "RDAMP", "symbol": "res", "x": 1560, "y": 600, "orient": "N0", "ref_prefix": "RDAMP", "props": { "VALUE": "0.5" }, "visible_props": ["REF", "VALUE"] },
+        { "id": "GND_CIN", "symbol": "gnd", "x": 1080, "y": 1200, "orient": "N0", "ref_prefix": null, "props": {}, "visible_props": [] },
+        { "id": "GND_DAMP", "symbol": "gnd", "x": 1560, "y": 1200, "orient": "N0", "ref_prefix": null, "props": {}, "visible_props": [] }
+      ],
+      "wires": [
+        [0, 0, 240, 0],
+        [720, 0, 1080, 0],
+        [1080, 0, 1080, 360],
+        [1080, 600, 1080, 1200],
+        [1080, 0, 1560, 0],
+        [1560, 0, 1560, 240],
+        [1560, 480, 1560, 600],
+        [1560, 960, 1560, 1200],
+        [1560, 0, 1920, 0]
+      ]
+    },
+    "ac_loop_injection": {
+      "band": "sense",
+      "description": "Middlebrook voltage loop-gain injection source + Bode_Probe2",
+      "width": 1680,
+      "height": 960,
+      "ground_y": 840,
+      "anchors": {
+        "LOOP_IN": { "x": 0, "y": 600, "side": "left", "default_net": "VOUT" },
+        "LOOP_OUT": { "x": 1680, "y": 600, "side": "right", "default_net": "VFB_INJ" }
+      },
+      "instances": [
+        { "id": "RINJ", "symbol": "res", "x": 120, "y": 600, "orient": "N270", "ref_prefix": "RINJ", "props": { "VALUE": "10" }, "visible_props": ["REF", "VALUE"] },
+        { "id": "VAC_INJ", "symbol": "ac_source", "x": 720, "y": 600, "orient": "N270", "ref_prefix": "VAC_LOOP", "props": { "VALUE": "AC 1" }, "visible_props": ["REF", "VALUE"] },
+        { "id": "BODE_LOOP", "symbol": "Bode_Probe2", "x": 480, "y": 0, "orient": "N0", "ref_prefix": "BODE_LOOP", "props": { "GAIN_LABEL": "LoopGain", "PHASE_LABEL": "LoopPhase" }, "visible_props": ["REF"] }
+      ],
+      "wires": [
+        [0, 600, 120, 600],
+        [480, 600, 720, 600],
+        [480, 600, 480, 0],
+        [1200, 600, 1440, 600],
+        [1440, 600, 1440, 0],
+        [1440, 600, 1680, 600]
+      ]
+    },
+    "zout_current_injection": {
+      "band": "sense",
+      "description": "Closed-loop output impedance Zout(s) AC current injection + voltage probe",
+      "width": 840,
+      "height": 1080,
+      "ground_y": 840,
+      "anchors": {
+        "VOUT": { "x": 0, "y": 120, "side": "left", "default_net": "VOUT" }
+      },
+      "instances": [
+        { "id": "IAC_ZOUT", "symbol": "ac_isource", "fallback_symbol": "dc_isource", "x": 360, "y": 240, "orient": "N0", "ref_prefix": "IAC_ZOUT", "props": { "VALUE": "AC 1" }, "visible_props": ["REF", "VALUE"] },
+        { "id": "P_ZOUT", "symbol": "probev_new", "x": 600, "y": 120, "orient": "N0", "ref_prefix": "P_ZOUT", "props": { "Label": "ZOUT_V" }, "visible_props": [] },
+        { "id": "GND_ZOUT", "symbol": "gnd", "x": 360, "y": 840, "orient": "N0", "ref_prefix": null, "props": {}, "visible_props": [] }
+      ],
+      "wires": [
+        [0, 120, 360, 120],
+        [360, 120, 360, 240],
+        [360, 120, 600, 120],
+        [360, 720, 360, 840]
+      ]
+    },
+    "pop_trigger_block": {
+      "band": "sense",
+      "description": "SIMPLIS POP Trigger (PERIODIC_OP_V8) with clean named terminals",
+      "width": 1320,
+      "height": 600,
+      "ground_y": 480,
+      "anchors": {
+        "TRIG_IN": { "x": 0, "y": 120, "side": "left", "default_net": "PWM_HS" },
+        "TRIG_OUT": { "x": 1320, "y": 120, "side": "right", "default_net": "TRIG_GATE" }
+      },
+      "instances": [
+        {
+          "id": "XPOP",
+          "symbol": "PERIODIC_OP_V8",
+          "x": 240,
+          "y": 240,
+          "orient": "N0",
+          "ref_prefix": "XPOP",
+          "props": { "VREF": "2.5", "HYSTWD": "0.002", "TRIG_COND": "0_TO_1" },
+          "visible_props": ["REF"]
+        }
+      ],
+      "wires": [
+        [0, 120, 240, 120],
+        [1080, 120, 1320, 120]
+      ]
+    },
+    "type2_comp": {
+      "band": "control",
+      "description": "Type-II inverting error amplifier compensator (R1, R2, C1, C2)",
+      "width": 2280,
+      "height": 1680,
+      "ground_y": 1440,
+      "anchors": {
+        "VFB": { "x": 0, "y": 1200, "side": "left", "default_net": "VFB_INJ" },
+        "COMP": { "x": 2280, "y": 960, "side": "right", "default_net": "COMP" }
+      },
+      "instances": [
+        { "id": "R1", "symbol": "res", "x": 240, "y": 1200, "orient": "N270", "ref_prefix": "R1", "props": { "VALUE": "10k" }, "visible_props": ["REF", "VALUE"] },
+        { "id": "R2", "symbol": "res", "x": 960, "y": 480, "orient": "N270", "ref_prefix": "R2", "props": { "VALUE": "15k" }, "visible_props": ["REF", "VALUE"] },
+        { "id": "C1", "symbol": "cap", "x": 1440, "y": 480, "orient": "N270", "ref_prefix": "C1", "props": { "VALUE": "2.2n" }, "visible_props": ["REF", "VALUE"] },
+        { "id": "C2", "symbol": "cap", "x": 1200, "y": 120, "orient": "N270", "ref_prefix": "C2", "props": { "VALUE": "100p" }, "visible_props": ["REF", "VALUE"] },
+        { "id": "EA", "symbol": "vcvs", "x": 1440, "y": 840, "orient": "N0", "ref_prefix": "EA", "props": { "VALUE": "100k" }, "visible_props": ["REF"] },
+        { "id": "TERM_VREF", "symbol": "term", "x": 1200, "y": 960, "orient": "N180", "ref_prefix": null, "props": { "VALUE": "VREF" }, "visible_props": ["VALUE"] },
+        { "id": "GND_EA", "symbol": "gnd", "x": 1920, "y": 1440, "orient": "N0", "ref_prefix": null, "props": {}, "visible_props": [] }
+      ],
+      "wires": [
+        [0, 1200, 240, 1200],
+        [600, 1200, 720, 1200],
+        [720, 1200, 1320, 1200],
+        [720, 1200, 720, 480],
+        [720, 480, 960, 480],
+        [1320, 480, 1440, 480],
+        [1680, 480, 2040, 480],
+        [720, 480, 720, 120],
+        [720, 120, 1200, 120],
+        [1440, 120, 2040, 120],
+        [2040, 120, 2040, 480],
+        [2040, 480, 2040, 960],
+        [1800, 960, 2040, 960],
+        [2040, 960, 2280, 960],
+        [1200, 960, 1320, 960],
+        [1800, 1200, 1920, 1200],
+        [1920, 1200, 1920, 1440]
+      ]
+    },
+    "type3_comp": {
+      "band": "control",
+      "description": "Type-III inverting error amplifier compensator (R1, R2, R3, C1, C2, C3) with staggered 3-way junctions",
+      "width": 2640,
+      "height": 1800,
+      "ground_y": 1440,
+      "anchors": {
+        "VFB": { "x": 0, "y": 1200, "side": "left", "default_net": "VFB_INJ" },
+        "COMP": { "x": 2640, "y": 960, "side": "right", "default_net": "COMP" }
+      },
+      "instances": [
+        { "id": "R1", "symbol": "res", "x": 360, "y": 1200, "orient": "N270", "ref_prefix": "R1", "props": { "VALUE": "10k" }, "visible_props": ["REF", "VALUE"] },
+        { "id": "R3", "symbol": "res", "x": 240, "y": 1560, "orient": "N270", "ref_prefix": "R3", "props": { "VALUE": "1k" }, "visible_props": ["REF", "VALUE"] },
+        { "id": "C3", "symbol": "cap", "x": 600, "y": 1560, "orient": "N270", "ref_prefix": "C3", "props": { "VALUE": "1n" }, "visible_props": ["REF", "VALUE"] },
+        { "id": "R2", "symbol": "res", "x": 1320, "y": 480, "orient": "N270", "ref_prefix": "R2", "props": { "VALUE": "15k" }, "visible_props": ["REF", "VALUE"] },
+        { "id": "C1", "symbol": "cap", "x": 1800, "y": 480, "orient": "N270", "ref_prefix": "C1", "props": { "VALUE": "2.2n" }, "visible_props": ["REF", "VALUE"] },
+        { "id": "C2", "symbol": "cap", "x": 1560, "y": 120, "orient": "N270", "ref_prefix": "C2", "props": { "VALUE": "100p" }, "visible_props": ["REF", "VALUE"] },
+        { "id": "EA", "symbol": "vcvs", "x": 1800, "y": 840, "orient": "N0", "ref_prefix": "EA", "props": { "VALUE": "100k" }, "visible_props": ["REF"] },
+        { "id": "TERM_VREF", "symbol": "term", "x": 1560, "y": 960, "orient": "N180", "ref_prefix": null, "props": { "VALUE": "VREF" }, "visible_props": ["VALUE"] },
+        { "id": "GND_EA", "symbol": "gnd", "x": 2280, "y": 1440, "orient": "N0", "ref_prefix": null, "props": {}, "visible_props": [] }
+      ],
+      "wires": [
+        [0, 1200, 120, 1200],
+        [120, 1200, 360, 1200],
+        [120, 1200, 120, 1560],
+        [120, 1560, 240, 1560],
+        [840, 1560, 960, 1560],
+        [960, 1560, 960, 1200],
+        [720, 1200, 960, 1200],
+        [960, 1200, 1080, 1200],
+        [1080, 1200, 1680, 1200],
+        [1080, 1200, 1080, 480],
+        [1080, 480, 1320, 480],
+        [1680, 480, 1800, 480],
+        [2040, 480, 2400, 480],
+        [1080, 480, 1080, 120],
+        [1080, 120, 1560, 120],
+        [1800, 120, 2400, 120],
+        [2400, 120, 2400, 480],
+        [2400, 480, 2400, 960],
+        [2160, 960, 2400, 960],
+        [2400, 960, 2640, 960],
+        [1560, 960, 1680, 960],
+        [2160, 1200, 2280, 1200],
+        [2280, 1200, 2280, 1440]
+      ]
+    },
+    "laplace_s_block": {
+      "band": "control",
+      "description": "SIMPLIS 2nd-order S-domain Laplace transfer function block",
+      "width": 2160,
+      "height": 1440,
+      "ground_y": 1200,
+      "anchors": {
+        "IN": { "x": 0, "y": 360, "side": "left", "default_net": "ERR_IN" },
+        "OUT": { "x": 2160, "y": 360, "side": "right", "default_net": "COMP" }
+      },
+      "instances": [
+        { "id": "U_LAP", "symbol": "SIMPLIS_LaplaceXfer2ndOrder", "x": 240, "y": 360, "orient": "N0", "ref_prefix": "X_LAP", "props": {}, "visible_props": ["REF"] },
+        { "id": "GND_LAP", "symbol": "gnd", "x": 1080, "y": 1200, "orient": "N0", "ref_prefix": null, "props": {}, "visible_props": [] }
+      ],
+      "wires": [
+        [0, 360, 240, 360],
+        [1920, 360, 2160, 360],
+        [1080, 1080, 1080, 1200]
+      ]
+    },
+    "dtf_z_pid_block": {
+      "band": "control",
+      "description": "SIMPLIS 8.40 discrete-time Z-domain PID filter block (POP+AC compatible)",
+      "width": 1680,
+      "height": 1440,
+      "ground_y": 1200,
+      "anchors": {
+        "IN": { "x": 0, "y": 480, "side": "left", "default_net": "ERR_Z" },
+        "CLK_IN": { "x": 0, "y": 600, "side": "left", "default_net": "CLK_SAMP" },
+        "OUT": { "x": 1680, "y": 480, "side": "right", "default_net": "DUTY_CMD" },
+        "CLK_OUT": { "x": 1680, "y": 600, "side": "right", "default_net": "CLK_OUT" }
+      },
+      "instances": [
+        { "id": "U_PID", "symbol": "SIMPLIS_DTF_PID_FILTER_Y__V2", "x": 360, "y": 240, "orient": "N0", "ref_prefix": "X_PID", "props": {}, "visible_props": ["REF"] },
+        { "id": "GND_PID", "symbol": "gnd", "x": 840, "y": 1200, "orient": "N0", "ref_prefix": null, "props": {}, "visible_props": [] }
+      ],
+      "wires": [
+        [0, 480, 240, 480],
+        [0, 600, 240, 600],
+        [1440, 480, 1680, 480],
+        [1440, 600, 1680, 600],
+        [840, 1080, 840, 1200]
+      ]
+    },
+    "deadtime_driver": {
+      "band": "control",
+      "description": "Complementary gate driver stage (SIMPLIS_DIGI1_BUF_Y) with local return ground",
+      "width": 1440,
+      "height": 1080,
+      "ground_y": 840,
+      "anchors": {
+        "PWM_IN": { "x": 0, "y": 360, "side": "left", "default_net": "PWM_RAW" },
+        "PWM_HS": { "x": 1440, "y": 240, "side": "right", "default_net": "PWM_HS" },
+        "PWM_LS": { "x": 1440, "y": 480, "side": "right", "default_net": "PWM_LS" }
+      },
+      "instances": [
+        { "id": "U_DRV", "symbol": "SIMPLIS_DIGI1_BUF_Y", "x": 360, "y": 0, "orient": "N0", "ref_prefix": "U_DRV", "props": {}, "visible_props": ["REF"] },
+        { "id": "GND_DRV", "symbol": "gnd", "x": 600, "y": 840, "orient": "N0", "ref_prefix": null, "props": {}, "visible_props": [] }
+      ],
+      "wires": [
+        [0, 360, 360, 360],
+        [960, 240, 1440, 240],
+        [960, 480, 1440, 480],
+        [600, 720, 600, 840]
+      ]
+    },
+    "multiphase_channel_slice": {
+      "band": "power",
+      "description": "Arrayable single-phase Buck channel slice (HS/LS half-bridge + phase L + current probe)",
+      "width": 2280,
+      "height": 1440,
+      "ground_y": 1200,
+      "anchors": {
+        "VIN": { "x": 0, "y": 0, "side": "left", "default_net": "VIN" },
+        "VOUT": { "x": 2280, "y": 480, "side": "right", "default_net": "VOUT" },
+        "PWM_HS_PH": { "x": 0, "y": 120, "side": "left", "default_net": "PWM_HS_PH" },
+        "PWM_LS_PH": { "x": 0, "y": 840, "side": "left", "default_net": "PWM_LS_PH" }
+      },
+      "instances": [
+        {
+          "id": "Q_HS",
+          "symbol": "simplis_prim_vcswitch",
+          "x": 600,
+          "y": 0,
+          "orient": "N0",
+          "ref_prefix": "S_HS",
+          "props": { "VALUE": "ROFF=100Meg RON=0.01 THRESHOLD=2.5 HYSTWD=0.01 IC='OPEN' LOGIC='POS'" },
+          "visible_props": ["REF"]
+        },
+        {
+          "id": "Q_LS",
+          "symbol": "simplis_prim_vcswitch",
+          "x": 600,
+          "y": 720,
+          "orient": "N0",
+          "ref_prefix": "S_LS",
+          "props": { "VALUE": "ROFF=100Meg RON=0.005 THRESHOLD=2.5 HYSTWD=0.01 IC='OPEN' LOGIC='POS'" },
+          "visible_props": ["REF"]
+        },
+        { "id": "L_PH", "symbol": "ind", "x": 960, "y": 480, "orient": "N0", "ref_prefix": "L_PH", "props": { "VALUE": "1u" }, "visible_props": ["REF", "VALUE"] },
+        { "id": "IPRB_PH", "symbol": "InlineCurrentProbe", "x": 1680, "y": 480, "orient": "N0", "ref_prefix": "IPRB_PH", "props": { "LABEL": "IL_PH" }, "visible_props": ["REF"] },
+        { "id": "GND_HS_CN", "symbol": "gnd", "x": 240, "y": 360, "orient": "N0", "ref_prefix": null, "props": {}, "visible_props": [] },
+        { "id": "GND_LS_CN", "symbol": "gnd", "x": 240, "y": 1200, "orient": "N0", "ref_prefix": null, "props": {}, "visible_props": [] },
+        { "id": "GND_LS", "symbol": "gnd", "x": 600, "y": 1200, "orient": "N0", "ref_prefix": null, "props": {}, "visible_props": [] }
+      ],
+      "wires": [
+        [0, 0, 600, 0],
+        [600, 360, 600, 480],
+        [600, 480, 600, 720],
+        [600, 480, 960, 480],
+        [1440, 480, 1680, 480],
+        [1920, 480, 2280, 480],
+        [0, 120, 360, 120],
+        [360, 240, 240, 240],
+        [240, 240, 240, 360],
+        [0, 840, 360, 840],
+        [360, 960, 240, 960],
+        [240, 960, 240, 1200],
+        [600, 1080, 600, 1200]
+      ]
+    }
+  }
+}
