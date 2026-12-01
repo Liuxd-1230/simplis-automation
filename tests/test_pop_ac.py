@@ -1,13 +1,12 @@
 from pathlib import Path
-import sys
 import tempfile
 import unittest
 
+from simplis_v4.execution import build_simulation_script
+from simplis_v4.measurements import validate_f2, validate_t2
+from simplis_v4.watchdog import solver_diagnostics
+
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-from simplis_tools import ac_waveform, waveform
-from simplis_automation_v2.execution import build_simulation_script
-from simplis_automation_v2.watchdog import solver_diagnostics
 
 
 class PopAcTests(unittest.TestCase):
@@ -19,18 +18,22 @@ class PopAcTests(unittest.TestCase):
 
     def test_real_buck_complex_table_is_not_a_time_table(self):
         source = ROOT / "tests/fixtures/pop_ac/native_buck.f2"
-        data = ac_waveform(source)
+        data = validate_f2(source)
         self.assertEqual(data["points"], 186)
-        self.assertEqual((data["start"], data["end"]), (1000, 5000000))
+        self.assertEqual((data["start_hz"], data["end_hz"]), (1000, 5000000))
         self.assertIn("V(XBUCK.XSENSE.#FB_DIV).REAL", data["columns"])
         with self.assertRaises(ValueError):
-            waveform(source)
+            validate_t2(source)
 
     def test_script_records_return_before_queries_and_guards_missing_group(self):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
-            script = build_simulation_script(schematic=root/"buck.sxsch", status_file=root/"status.txt",
-                         message_log=root/"messages.log", required_vectors={"simplis_ac1": ["#FB"]})
+            script = build_simulation_script(
+                schematic=root / "buck.sxsch",
+                status_file=root / "status.txt",
+                message_log=root / "messages.log",
+                required_vectors={"simplis_ac1": ["#FB"]},
+            )
         self.assertLess(script.index("Echo simulation_returned=true"), script.index("GetSIMPLISExitCode()"))
         self.assertIn("Set /temp SimplisSimulationHealthReportGlobalEnable=FALSE", script)
         self.assertLess(script.index("IF Search(v2_groups, 'simplis_ac1') >= 0 THEN"), script.index("SetGroup simplis_ac1"))

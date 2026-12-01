@@ -3,24 +3,24 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "simplis-automation-v2"
-version = "0.1.0"
-description = "Evidence-first SIMetrix/SIMPLIS circuit compiler"
+name = "simplis-automation"
+version = "4.0.0"
+description = "Power electronics architect and native SIMetrix/SIMPLIS 8.40 EDA automation platform"
 requires-python = ">=3.10"
-dependencies = ["PyYAML>=6.0", "matplotlib>=3.8", "Pillow>=10.0"]
+dependencies = []
+
+[project.optional-dependencies]
+plot = ["matplotlib>=3.8", "Pillow>=10.0"]
+mcp = ["mcp>=1.0"]
 
 [project.scripts]
-simplis = "simplis_automation_v2.cli:main"
-simplis-v2 = "simplis_automation_v2.cli:main"
+simplis = "simplis_v4.cli:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
-
-[tool.setuptools.package-data]
-simplis_automation_v2 = ["compatibility.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

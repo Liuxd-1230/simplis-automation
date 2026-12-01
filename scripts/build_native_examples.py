@@ -5,11 +5,11 @@ import json
 from pathlib import Path
 import sys
 
-from simplis_tools import symbols
+from simplis_v4.device_lookup import load_symbol_definition
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from simplis_automation_v2.compiler import _transform_pin
+from simplis_v4.schematic_dom import transform_pin as _transform_pin
 
 
 class Sheet:
@@ -20,7 +20,7 @@ class Sheet:
         self.pins = {}
 
     def instance(self, name, ref, x, y, orient="N0", **values):
-        definition = symbols(ROOT / "assets/device-reference/devices.sxsch", name=name)["symbols"][0]
+        definition = load_symbol_definition(name, symbol_sources=[ROOT / "assets/device-reference/devices.sxsch"])
         self.definitions[name] = definition["definition"]
         properties = {p["name"]: p.get("value", "") for p in definition["properties"]}
         for key, value in values.items():

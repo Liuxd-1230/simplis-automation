@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from simplis_automation_v2.execution import (
+from simplis_v4.execution import (
     JobStateMachine,
     assess_simulation_status,
     build_simulation_script,

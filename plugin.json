@@ -1,0 +1,10 @@
+{
+  "name": "simplis-automation",
+  "version": "4.0.0",
+  "description": "Power electronics architect, native SIMetrix/SIMPLIS 8.40 EDA editor, L2 digital/Verilog co-simulation & Z/S/FRA stability analyzer.",
+  "author": {
+    "name": "Liuxd-1230"
+  },
+  "repository": "https://github.com/Liuxd-1230/simplis-automation.git",
+  "license": "MIT"
+}

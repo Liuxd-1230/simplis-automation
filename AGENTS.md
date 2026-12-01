@@ -1,29 +1,29 @@
-# Repository Guidelines
+# Repository Guidelines (v4)
 
 ## Structure
 
-Root `SKILL.md` is the v3 reference-led entry point. Conditional references live in
-`references/`; `scripts/simplis_tools.py` is an optional stdlib helper.
-The existing v2 backend stays under `src/simplis_automation_v2`, with tests under
-`tests/`, device evidence under `catalog/`, and public examples under `examples/`.
-Legacy v1 is archived with `WORKFLOW.md`, not another registered skill.
+- `SKILL.md`: compact v4 reference-led entry point.
+- `references/`: task-scoped engineering manuals loaded on demand.
+- `src/simplis_v4/`: pure Python 3.10+ stdlib core library targeting SIMetrix/SIMPLIS 8.40.
+- `scripts/simplis_tools.py`: zero-dependency CLI wrapper for direct invocation without installing packages.
+- `assets/device-reference/` & `assets/motifs/`: 8.40 curated device reference and composable power-electronics schematic motifs.
+- `examples/native/`: editable native 8.40 reference schematics/submodules.
+- `tests/`: pure unit tests (never launch a simulator) and explicit opt-in 8.40 live validation scripts.
+- `evals/`: Agent behavioral regression specifications.
+
+Historical v1 and v2 YAML/catalog implementations remain archived under git tag `v3.1.0`.
 
 ## Development
 
-- `python -m unittest discover -s tests -p "test_v3_tools.py"`: dependency-free helper tests.
-- `python -m pip install -e .`: install the optional backend and its dependencies.
-- `python -m unittest discover -s tests -p "test_*.py"`: backend and helper unit tests.
+```powershell
+# Dependency-free unit tests (never launches SIMetrix/SIMPLIS):
+$env:PYTHONPATH="src"; python -m unittest discover -s tests -p "test_*.py"
 
-Use unittest and stdlib where practical. Test changed behavior and meaningful edge
-cases; gate simulator integration on an available installation. Reference-only tasks
-need no simulator run. Do not add automatic fixture runs to runtime discovery.
+# Optional editable install for `simplis` CLI:
+python -m pip install -e . --no-build-isolation
+```
 
-## Publishing
-
-Preserve unrelated worktree changes. Keep private circuits, machine-specific paths
-and raw generated output in ignored `outputs/` directories. Before publishing,
-run tests for changed code and relevant installed-SIMPLIS checks when execution
-behavior changes. Existing examples are optional test inputs, not design templates.
-
-Read `CONTEXT.md` and relevant `docs/adr/` for skill/backend boundaries or architecture.
-Issue tracking and triage rules under `docs/agents/` apply when doing that work.
+- Keep `src/simplis_v4/` pure stdlib for all core capabilities.
+- Gate live simulator tests explicitly; never trigger simulator launches during `unittest discover`.
+- Never copy proprietary vendor `.sxslb`, `.lb`, or PDF manuals into version control.
+- Keep private circuits, machine-specific paths, and raw simulation outputs in ignored `outputs/` directories.
