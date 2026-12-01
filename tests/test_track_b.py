@@ -542,6 +542,23 @@ class TestSingleSourceDigitalBridge(unittest.TestCase):
                 self.assertEqual(r_proc.returncode, 0, msg=r_proc.stderr)
                 self.assertIn("PASS:", r_proc.stdout)
 
+    def test_compare_stability_tracks_accepts_points_schema(self) -> None:
+        freqs = [1e3, 3e3, 10e3, 30e3, 100e3]
+        tf = TransferFunctionS([1e5], [1.0, 1e4])
+        th = bode_eval(tf, freqs)
+        pop_points = {
+            "points": [
+                {"freq_hz": f, "mag_db": m, "phase_deg": p}
+                for f, m, p in zip(th["freqs_hz"], th["mag_db"], th["phase_unwrapped_deg"])
+            ],
+            "fc_hz": th["fc_hz"],
+            "pm_deg": th["pm_deg"],
+            "gm_db": th["gm_db"],
+        }
+        cmp_res = compare_stability_tracks(th, pop_ac=pop_points)
+        self.assertLess(cmp_res["comparisons"]["theory_vs_pop_ac"]["rms_mag_db"], 1e-6)
+        self.assertLess(cmp_res["comparisons"]["theory_vs_pop_ac"]["rms_phase_deg"], 1e-6)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1247,14 +1247,20 @@ def lco_criterion(
 
 def _normalize_bode_track(track: Mapping[str, Any] | Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     if isinstance(track, Mapping):
-        freqs = [float(x) for x in track["freqs_hz"]]
-        mags = [float(x) for x in track["mag_db"]]
-        if "phase_unwrapped_deg" in track:
-            phases = [float(x) for x in track["phase_unwrapped_deg"]]
-        elif "phase_deg" in track:
-            phases = _unwrap_phases_deg([float(x) for x in track["phase_deg"]])
+        if "points" in track and "freqs_hz" not in track:
+            rows = sorted(track["points"], key=lambda r: float(r["freq_hz"]))
+            freqs = [float(r["freq_hz"]) for r in rows]
+            mags = [float(r["mag_db"]) for r in rows]
+            phases = _unwrap_phases_deg([float(r["phase_deg"]) for r in rows])
         else:
-            phases = _unwrap_phases_deg([float(x) for x in track["phase_wrapped_deg"]])
+            freqs = [float(x) for x in track["freqs_hz"]]
+            mags = [float(x) for x in track["mag_db"]]
+            if "phase_unwrapped_deg" in track:
+                phases = [float(x) for x in track["phase_unwrapped_deg"]]
+            elif "phase_deg" in track:
+                phases = _unwrap_phases_deg([float(x) for x in track["phase_deg"]])
+            else:
+                phases = _unwrap_phases_deg([float(x) for x in track["phase_wrapped_deg"]])
         fc_hz = track.get("fc_hz")
         pm_deg = track.get("pm_deg")
         gm_db = track.get("gm_db")
