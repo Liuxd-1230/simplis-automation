@@ -1,7 +1,26 @@
 # SIMPLIS Automation v4
 
+给用 SIMetrix/SIMPLIS 的电源与模拟 IC 设计者：从第一性原理做变换器定型、综合补偿网络、无损修改原生原理图、校核环路稳定性——命令行或 AI Agent 都能驱动，零第三方依赖。
+
+[![Tests](https://github.com/Liuxd-1230/simplis-automation/actions/workflows/tests.yml/badge.svg)](https://github.com/Liuxd-1230/simplis-automation/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](pyproject.toml)
+
 面向 **SIMetrix/SIMPLIS 8.40** 的**电力电子架构师与原生 EDA 自动化平台**。  
 从 [SKILL.md](SKILL.md) 开始，按任务按需读取 `references/`，零历史包袱、纯 Python 3.10+ 标准库核心。[English README](README.md)。
+
+示例——Buck 解析定型（真实输出，节选）：
+
+```bash
+$ python scripts/simplis_tools.py design buck --vin 12 --vout 1.2 --iout 10 --fsw 500k --di-step 5 --dv-step 30m
+{
+  "topology": "buck",
+  "duty": 0.1,
+  "inductor": { "l_phase_h": 7.2e-07, "i_pk_phase_a": 11.5, "ccm": true },
+  "capacitor": { "c_out_f": 0.00025, "binding_constraint": "load_step_energy" },
+  "dynamics": { "f_lc_hz": 11862.7, "q_lc": 1.75 }
+}
+```
 
 ## v4 核心升级
 
@@ -36,10 +55,23 @@ python scripts/simplis_tools.py bode outputs/run-01/input.ckt.f2 --num "V(FB_DIV
 python scripts/simplis_tools.py storage compress outputs/run-01 --apply
 ```
 
+Linux / macOS（bash）同理，把 `python` 换成 `python3` 即可，例如：
+
+```bash
+python3 scripts/simplis_tools.py doctor --format text
+python3 scripts/simplis_tools.py design buck --vin 12 --vout 1.2 --iout 10 --fsw 500k --di-step 5 --dv-step 30m
+python3 scripts/simplis_tools.py schem inspect examples/native/acot_buck/buck_pop_ac.sxsch
+```
+
 也可安装可编辑包以直接使用 `simplis` 命令：
 
 ```powershell
 python -m pip install -e . --no-build-isolation
+simplis --help
+```
+
+```bash
+python3 -m pip install -e . --no-build-isolation
 simplis --help
 ```
 
@@ -48,6 +80,10 @@ simplis --help
 ```powershell
 $env:PYTHONPATH="src"
 python -m unittest discover -s tests -p "test_*.py"
+```
+
+```bash
+PYTHONPATH=src python3 -m unittest discover -s tests -p "test_*.py"
 ```
 
 普通单元测试绝不启动 SIMetrix/SIMPLIS；详细设计文档见 [docs/v4-design-spec.md](docs/v4-design-spec.md) 与 [docs/adr/0004-v4-architect-and-native-eda.md](docs/adr/0004-v4-architect-and-native-eda.md)。

@@ -1,7 +1,26 @@
 # SIMPLIS Automation v4
 
+For power and analog IC designers who use SIMetrix/SIMPLIS: size converters from first principles, synthesize compensation, patch native schematics losslessly, and check stability — from the command line or through an AI agent, with zero third-party dependencies.
+
+[![Tests](https://github.com/Liuxd-1230/simplis-automation/actions/workflows/tests.yml/badge.svg)](https://github.com/Liuxd-1230/simplis-automation/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](pyproject.toml)
+
 A **Power Electronics Architect & Native SIMetrix/SIMPLIS 8.40 EDA Automation Platform**.  
 Start with [SKILL.md](SKILL.md); read task-specific references on demand. Pure Python 3.10+ stdlib core. [中文说明](README.zh-CN.md).
+
+Example — analytical Buck sizing (real output, trimmed):
+
+```bash
+$ python scripts/simplis_tools.py design buck --vin 12 --vout 1.2 --iout 10 --fsw 500k --di-step 5 --dv-step 30m
+{
+  "topology": "buck",
+  "duty": 0.1,
+  "inductor": { "l_phase_h": 7.2e-07, "i_pk_phase_a": 11.5, "ccm": true },
+  "capacitor": { "c_out_f": 0.00025, "binding_constraint": "load_step_energy" },
+  "dynamics": { "f_lc_hz": 11862.7, "q_lc": 1.75 }
+}
+```
 
 ## Highlights
 
@@ -14,11 +33,22 @@ Start with [SKILL.md](SKILL.md); read task-specific references on demand. Pure P
 
 ## Quick Start (Zero Required Dependencies)
 
+PowerShell (Windows):
+
 ```powershell
 python scripts/simplis_tools.py doctor --format text
 python scripts/simplis_tools.py design buck --vin 12 --vout 1.2 --iout 10 --fsw 500k --di-step 5 --dv-step 30m
 python scripts/simplis_tools.py find "数字PID" --official
 python scripts/simplis_tools.py schem inspect examples/native/acot_buck/buck_pop_ac.sxsch
+```
+
+bash (Linux / macOS):
+
+```bash
+python3 scripts/simplis_tools.py doctor --format text
+python3 scripts/simplis_tools.py design buck --vin 12 --vout 1.2 --iout 10 --fsw 500k --di-step 5 --dv-step 30m
+python3 scripts/simplis_tools.py find "数字PID" --official
+python3 scripts/simplis_tools.py schem inspect examples/native/acot_buck/buck_pop_ac.sxsch
 ```
 
 Optional editable install for the `simplis` entrypoint:
@@ -28,11 +58,20 @@ python -m pip install -e . --no-build-isolation
 simplis --help
 ```
 
+```bash
+python3 -m pip install -e . --no-build-isolation
+simplis --help
+```
+
 ## Tests
 
 ```powershell
 $env:PYTHONPATH="src"
 python -m unittest discover -s tests -p "test_*.py"
+```
+
+```bash
+PYTHONPATH=src python3 -m unittest discover -s tests -p "test_*.py"
 ```
 
 Unit tests never launch SIMetrix or SIMPLIS. See [docs/v4-design-spec.md](docs/v4-design-spec.md) and [docs/adr/0004-v4-architect-and-native-eda.md](docs/adr/0004-v4-architect-and-native-eda.md).
