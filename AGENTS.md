@@ -20,7 +20,7 @@ Historical v1 and v2 YAML/catalog implementations remain archived under git tag 
 $env:PYTHONPATH="src"; python -m unittest discover -s tests -p "test_*.py"
 
 # Optional editable install for `simplis` CLI:
-python -m pip install -e . --no-build-isolation
+python -m pip install --no-deps -e .
 ```
 
 - Keep `src/simplis_v4/` pure stdlib for all core capabilities.

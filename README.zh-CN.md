@@ -39,7 +39,7 @@ python scripts/simplis_tools.py storage compress outputs/run-01 --apply
 也可安装可编辑包以直接使用 `simplis` 命令：
 
 ```powershell
-python -m pip install -e . --no-build-isolation
+python -m pip install --no-deps -e .
 simplis --help
 ```
 

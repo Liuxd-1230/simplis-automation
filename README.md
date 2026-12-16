@@ -24,7 +24,7 @@ python scripts/simplis_tools.py schem inspect examples/native/acot_buck/buck_pop
 Optional editable install for the `simplis` entrypoint:
 
 ```powershell
-python -m pip install -e . --no-build-isolation
+python -m pip install --no-deps -e .
 simplis --help
 ```
 

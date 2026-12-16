@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   unit-tests:
     runs-on: windows-latest
@@ -20,5 +23,7 @@ jobs:
       - name: Verify editable package install and CLI help
         shell: pwsh
         run: |
-          python -m pip install --no-deps --no-build-isolation -e .
+          # Let pip provision pyproject.toml's build backend in isolation.
+          python -m pip install --no-deps -e .
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           simplis --help
