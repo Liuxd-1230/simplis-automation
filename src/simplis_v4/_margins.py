@@ -105,6 +105,7 @@ def crossing_metrics(
                 else:
                     direction = "falling" if after < before else "rising"
                 if i in (0, n - 1):
+                    direction = "edge"
                     warnings.add("unity_at_band_edge")
                 add_gain(f, ph[i], direction)
         if ph[i] == _negative_axis(ph[i]) and (not i or ph[i - 1] != ph[i]):
@@ -142,9 +143,10 @@ def crossing_metrics(
                                   phase_target=target, evaluate=evaluate)
             add_phase(fp, target, magnitude)
 
-    candidates = [c for c in gain if c["direction"] != "touch"]
+    candidates = [c for c in gain if c["direction"] in {"falling", "rising"}]
     falling = [c for c in candidates if c["direction"] == "falling"]
     primary = (falling or candidates or [None])[-1]
+    worst_falling = min(falling, key=lambda c: c["pm_deg"], default=None)
     worst_gm = min(phase, key=lambda c: c["gm_db"], default=None)
     if not primary:
         warnings.add("no_unity_crossing")
@@ -163,6 +165,9 @@ def crossing_metrics(
         "pm_deg": primary["pm_deg"] if primary else None,
         "gm_db": worst_gm["gm_db"] if worst_gm else None,
         "f_gm_hz": worst_gm["freq_hz"] if worst_gm else None,
+        "worst_falling_pm_deg": worst_falling["pm_deg"] if worst_falling else None,
+        "worst_falling_fc_hz": worst_falling["freq_hz"] if worst_falling else None,
+        "unity_crossing_count": len(candidates),
         "gain_crossings": gain,
         "phase_crossings": phase,
         "margin_warnings": sorted(warnings),

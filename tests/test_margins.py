@@ -85,6 +85,8 @@ class MarginTests(unittest.TestCase):
         self.assertEqual(len(data["phase_crossings"]), 2)
         self.assertAlmostEqual(data["fc_hz"], 10 ** 2.5)
         self.assertAlmostEqual(data["pm_deg"], 15)
+        self.assertAlmostEqual(data["worst_falling_pm_deg"], 0)
+        self.assertAlmostEqual(data["worst_falling_fc_hz"], 10 ** .5)
         self.assertAlmostEqual(data["gm_db"], 0)
         self.assertIn("multiple_unity_crossings", data["margin_warnings"])
 
@@ -108,6 +110,14 @@ class MarginTests(unittest.TestCase):
         touch = measured([3, 0, 3], [-100, -110, -120])
         self.assertEqual(touch["gain_crossings"][0]["direction"], "touch")
         self.assertIsNone(touch["fc_hz"])
+
+    def test_unbracketed_band_edges_are_contacts_not_crossovers(self):
+        for db in ([0, -6], [6, 0]):
+            data = measured(db, [-90, -100])
+            self.assertEqual(data["gain_crossings"][0]["direction"], "edge")
+            self.assertEqual(data["unity_crossing_count"], 0)
+            self.assertIsNone(data["pm_deg"])
+            self.assertIsNone(data["fc_hz"])
 
     def test_no_crossings_and_undersampling(self):
         data = measured([1, 2], [-10, -160])
