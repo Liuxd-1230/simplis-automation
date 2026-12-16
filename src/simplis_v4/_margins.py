@@ -84,9 +84,9 @@ def crossing_metrics(
             "direction": direction,
         })
 
-    def add_phase(freq: float, target: float, magnitude: float) -> None:
+    def add_phase(freq: float, target: float, magnitude: float, direction: str) -> None:
         phase.append({
-            "freq_hz": freq, "phase_deg": target, "target_phase_deg": target,
+            "freq_hz": freq, "phase_deg": target, "target_phase_deg": target, "direction": direction,
             "mag_db": _snap(magnitude), "gm_db": -_snap(magnitude),
         })
 
@@ -113,7 +113,16 @@ def crossing_metrics(
             while j + 1 < n and ph[j + 1] == ph[i]:
                 j += 1
             worst = max(range(i, j + 1), key=db.__getitem__)
-            add_phase(freqs[worst], ph[i], db[worst])
+            if j > i:
+                direction = "plateau"
+            elif not i or j == n - 1:
+                direction = "edge"
+            elif (ph[i - 1] - ph[i]) * (ph[i + 1] - ph[i]) > 0:
+                direction = "touch"
+                warnings.add("negative_axis_touch")
+            else:
+                direction = "falling" if ph[i - 1] > ph[i + 1] else "rising"
+            add_phase(freqs[worst], ph[i], db[worst], direction)
             if j > i:
                 warnings.add("negative_axis_plateau")
                 phase[-1]["interval_hz"] = [f, freqs[j]]
@@ -141,13 +150,17 @@ def crossing_metrics(
         if a * b < 0:
             fp, magnitude = _root(f, f1, a, b, db[i], db[i + 1],
                                   phase_target=target, evaluate=evaluate)
-            add_phase(fp, target, magnitude)
+            add_phase(fp, target, magnitude, "falling" if a > 0 else "rising")
 
     candidates = [c for c in gain if c["direction"] in {"falling", "rising"}]
     falling = [c for c in candidates if c["direction"] == "falling"]
     primary = (falling or candidates or [None])[-1]
     worst_falling = min(falling, key=lambda c: c["pm_deg"], default=None)
-    worst_gm = min(phase, key=lambda c: c["gm_db"], default=None)
+    # A single frequency is not a sweep. Preserve any contact for inspection
+    # but never report it as a validated margin.
+    worst_gm = min(phase, key=lambda c: c["gm_db"], default=None) if n > 1 else None
+    if n == 1:
+        warnings.add("single_tone")
     if not primary:
         warnings.add("no_unity_crossing")
     elif not falling:

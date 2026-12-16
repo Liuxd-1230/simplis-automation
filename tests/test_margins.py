@@ -131,6 +131,18 @@ class MarginTests(unittest.TestCase):
             self.assertIsNone(data["pm_deg"])
             self.assertIsNone(data["fc_hz"])
 
+    def test_negative_axis_contacts_and_single_tone(self):
+        for phases, direction in (([-170, -180, -190], "falling"),
+                                  ([-170, -180, -170], "touch"),
+                                  ([-170, -180, -180, -190], "plateau"),
+                                  ([-180, -170], "edge")):
+            data = measured([3] * len(phases), phases)
+            self.assertEqual(len(data["phase_crossings"]), 1)
+            self.assertEqual(data["phase_crossings"][0]["direction"], direction)
+        single = bode_eval(lambda f: -1, [100])
+        for key in ("pm_deg", "gm_db", "fc_hz", "gm_freq_hz"):
+            self.assertIsNone(single[key])
+
     def test_no_crossings_and_undersampling(self):
         data = measured([1, 2], [-10, -160])
         for key in ("pm_deg", "gm_db", "fc_hz", "f_gm_hz"):
