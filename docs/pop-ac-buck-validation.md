@@ -1,5 +1,7 @@
 # POP / AC 原始故障与原生 Buck 验证
 
+> 历史记录：下文旧验证命令依赖已归档的 v2 后端。当前 v4 请从[原生 ACOT 验收](../examples/native/acot_buck/README.md)进入，不要用旧脚本验证当前主干。
+
 本页保留 PR #10（合并提交 `6205f7f`）固定单稳态版本的原始结果。
 示例目前已经换用器件搭建的 ACOT；当前电路、输入跃变和重新测量的结果见
 [ACOT 定时器验证](acot-timer-validation.md)。本页数值属于历史电路版本。

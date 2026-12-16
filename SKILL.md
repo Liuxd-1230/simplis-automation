@@ -28,6 +28,12 @@ independent capabilities — invoke only what the user's question requires.
 All core capabilities are pure Python 3.10+ stdlib via `simplis` (or zero-install
 `python scripts/simplis_tools.py --help`).
 
+For first-use verification see [the ACOT example](examples/native/acot_buck/README.md).
+`acot --offline` replays old data only. Obtain permission before `acot --live`,
+native preview, or compilation. Keep source files intact; stage edits and compare
+connectivity. [Review a probe insertion](references/native-schematics.md).
+Do not claim automatic deletion/reconnection support.
+
 ## Core v4 workflows
 
 - **Design-first before simulation**: For new converter or compensator designs,
@@ -55,7 +61,9 @@ All core capabilities are pure Python 3.10+ stdlib via `simplis` (or zero-instal
   handoff, `--max-raw-mb` budgets, optional in-engine SIMetrix scalar extraction,
   and lossless `storage compress --apply` (`.gz` with dual SHA-256). Always use
   streaming time-weighted integration (`measure`) — never average raw rows — and
-  report the **global minimum GM** across all $-180^\circ$ crossings (`bode`).
+  check feedback sign, report signed local PM and **minimum GM** across all
+  negative-axis contacts (`bode --summary`). Check warnings and any truncated
+  lists before concluding. Positive PM alone does not establish stability.
 
 ## Evidence, fidelity & stopping rules
 
@@ -66,6 +74,11 @@ All core capabilities are pure Python 3.10+ stdlib via `simplis` (or zero-instal
   `diagnose` (`.err`/`.dbg`/logs) to surface Error Message IDs (`5020`, `1021`,
   `1075`, `1077/1128`, missing `PSP_NPT`, `.NODE_MAP` `#` syntax) and fix the
   root cause instead of repeating an unchanged run.
+- **Evidence boundaries**: Do not label a paper equation/table replay as a
+  waveform reproduction without the matching model and deck. A recipe or
+  generated RTL does not prove that all three digital tracks ran. For Skill
+  comparisons hold model, CLI, inputs and permissions fixed; report observed
+  tokens and success separately, never infer savings from shorter output.
 - **Actual-task evidence**: Check only what supports the requested claim — pins
   and `.lb` interfaces for lookup; `layout_lint` and NetGraph connectivity for
   drawing/patching; fresh finite vectors and electrical metrics for simulation.
