@@ -381,7 +381,7 @@ def _cmd_measure(args: argparse.Namespace) -> int:
 
 
 def _cmd_bode(args: argparse.Namespace) -> int:
-    from .measurements import analyze_bode
+    from .measurements import analyze_bode, bode_summary
 
     source: Any = (args.file, args.den_file) if args.den_file else args.file
     zrange = (_q(args.zout_fmin), _q(args.zout_fmax)) if (args.zout_fmin and args.zout_fmax) else None
@@ -392,7 +392,7 @@ def _cmd_bode(args: argparse.Namespace) -> int:
         negate=args.negate,
         zout_freq_range=zrange,
     )
-    _emit(res)
+    _emit(bode_summary(res) if args.summary else res)
     return 0
 
 
@@ -754,7 +754,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--den-file", help="Optional second complex Show file for denominator")
     p.add_argument("--num")
     p.add_argument("--den")
-    p.add_argument("--negate", action="store_true", default=False)
+    p.add_argument("--negate", action=argparse.BooleanOptionalAction, default=False,
+                   help="Negate the transfer (CLI default: no); verify the injection polarity")
+    p.add_argument("--summary", action="store_true", help="Omit points; show counts and up to 8 contacts per list")
     p.add_argument("--zout-fmin")
     p.add_argument("--zout-fmax")
     p.set_defaults(handler=_cmd_bode)

@@ -1,7 +1,7 @@
 """Pure-stdlib streaming power-electronics waveform measurements, Bode & Lock-In FRA.
 
-All parsers transparently read plain text and ``.gz`` compressed files in O(1)
-memory (or O(K) for K-tone FRA) while preserving SIMPLIS repeated timestamps
+Transient metrics read plain text and gzip in O(1) memory (O(K) for K-tone
+FRA); Bode retains O(N) frequency points for inspection while preserving SIMPLIS repeated timestamps
 (switch discontinuities) and using Kahan compensated integration.
 """
 
@@ -13,6 +13,8 @@ import math
 from pathlib import Path
 import re
 from typing import Any, Iterable, Iterator, Mapping, Sequence, TextIO
+
+from ._margins import crossing_metrics
 
 
 _COMPLEX_SHOW_RE = re.compile(
@@ -674,17 +676,17 @@ def _parse_complex_show(path: str | Path) -> tuple[str, list[float], list[comple
     values: list[complex] = []
     with open_waveform_text(path) as stream:
         header = stream.readline().strip().split()
-        if len(header) < 2:
-            raise ValueError(f"Invalid SIMetrix Show header in {path}")
+        if len(header) != 2 or header[0].casefold() not in {"frequency", "freq"}:
+            raise ValueError(f"Expected a complex frequency Show header in {path}")
         y_name = header[1]
         prev_f: float | None = None
-        for raw in stream:
+        for line, raw in enumerate(stream, 2):
             stripped = raw.strip()
             if not stripped:
                 continue
             parts = stripped.split(maxsplit=1)
             if len(parts) != 2:
-                continue
+                raise ValueError(f"Missing complex Show sample at {path}:{line}")
             freq = float(parts[0])
             m = _COMPLEX_SHOW_RE.fullmatch(parts[1].strip())
             if not m:
@@ -715,7 +717,6 @@ def _compute_bode_from_points(
     points: list[dict[str, Any]] = []
     mag_dbs: list[float] = []
     phases_unwrapped: list[float] = []
-    log_freqs: list[float] = []
 
     prev_wrapped: float | None = None
     prev_unwrapped: float | None = None
@@ -723,8 +724,10 @@ def _compute_bode_from_points(
     for f, h in zip(freqs, values):
         if not (math.isfinite(f) and f > 0.0 and math.isfinite(h.real) and math.isfinite(h.imag)):
             raise ValueError("Bode frequency/response contains non-finite or non-positive values")
+        if h == 0j:
+            raise ValueError(f"Zero response at {f:g} Hz has no defined Bode phase")
         mag = abs(h)
-        mag_db = 20.0 * math.log10(mag) if mag > 0.0 else -300.0
+        mag_db = 20.0 * math.log10(mag)
         wrapped = math.degrees(cmath.phase(h))  # in (-180, 180]
         if prev_wrapped is None or prev_unwrapped is None:
             unwrapped = wrapped
@@ -734,7 +737,6 @@ def _compute_bode_from_points(
         prev_wrapped = wrapped
         prev_unwrapped = unwrapped
 
-        log_freqs.append(math.log10(f))
         mag_dbs.append(mag_db)
         phases_unwrapped.append(unwrapped)
         points.append(
@@ -749,97 +751,11 @@ def _compute_bode_from_points(
             }
         )
 
-    gain_crossings: list[dict[str, Any]] = []
-    phase_crossings: list[dict[str, Any]] = []
-
-    for i in range(len(freqs) - 1):
-        lf0, lf1 = log_freqs[i], log_freqs[i + 1]
-        db0, db1 = mag_dbs[i], mag_dbs[i + 1]
-        p0, p1 = phases_unwrapped[i], phases_unwrapped[i + 1]
-
-        # 0 dB gain crossings (log-frequency interpolation)
-        if db0 == 0.0 and i == 0:
-            gain_crossings.append(
-                {
-                    "freq_hz": float(freqs[i]),
-                    "phase_deg": p0,
-                    "pm_deg": 180.0 + p0,
-                    "direction": "falling" if db1 < 0.0 else "rising",
-                }
-            )
-        elif (db0 > 0.0 and db1 <= 0.0) or (db0 < 0.0 and db1 >= 0.0):
-            alpha = (0.0 - db0) / (db1 - db0)
-            fc = 10.0 ** (lf0 + alpha * (lf1 - lf0))
-            phi = p0 + alpha * (p1 - p0)
-            gain_crossings.append(
-                {
-                    "freq_hz": fc,
-                    "phase_deg": phi,
-                    "pm_deg": 180.0 + phi,
-                    "direction": "falling" if db1 < db0 else "rising",
-                }
-            )
-
-        # ALL odd-multiple-of-180° phase crossings: phase == 180*(2*k + 1)
-        if p1 != p0:
-            lo_p, hi_p = (p0, p1) if p0 < p1 else (p1, p0)
-            k_start = math.ceil((lo_p / 180.0 - 1.0) / 2.0)
-            k_end = math.floor((hi_p / 180.0 - 1.0) / 2.0)
-            for k in range(k_start, k_end + 1):
-                target_phase = 180.0 * (2 * k + 1)
-                # Avoid double-counting shared interior endpoints
-                if target_phase == p0 and i > 0:
-                    continue
-                alpha = (target_phase - p0) / (p1 - p0)
-                if 0.0 <= alpha <= 1.0:
-                    f_pc = 10.0 ** (lf0 + alpha * (lf1 - lf0))
-                    db_pc = db0 + alpha * (db1 - db0)
-                    phase_crossings.append(
-                        {
-                            "freq_hz": f_pc,
-                            "mag_db": db_pc,
-                            "gm_db": -db_pc,
-                            "phase_deg": target_phase,
-                        }
-                    )
-        elif abs(((p0 + 180.0) % 360.0)) < 1e-12 and i == 0:
-            phase_crossings.append(
-                {
-                    "freq_hz": float(freqs[0]),
-                    "mag_db": db0,
-                    "gm_db": -db0,
-                    "phase_deg": p0,
-                }
-            )
-
-    # Sort phase crossings by frequency for deterministic reporting
-    phase_crossings.sort(key=lambda c: c["freq_hz"])
-
-    # Primary crossover: prefer falling 0 dB crossing (highest freq if multiple), else last crossing
-    falling = [c for c in gain_crossings if c["direction"] == "falling"]
-    primary_gc = falling[-1] if falling else (gain_crossings[-1] if gain_crossings else None)
-    fc_hz = primary_gc["freq_hz"] if primary_gc is not None else None
-    pm_deg = primary_gc["pm_deg"] if primary_gc is not None else None
-
-    # Global minimum gain margin across ALL -180° phase crossings
-    if phase_crossings:
-        min_gm_crossing = min(phase_crossings, key=lambda c: c["gm_db"])
-        gm_db: float | None = min_gm_crossing["gm_db"]
-        f_gm_hz: float | None = min_gm_crossing["freq_hz"]
-    else:
-        gm_db = None
-        f_gm_hz = None
-
     result: dict[str, Any] = {
         "point_count": len(points),
         "freq_start_hz": float(freqs[0]),
         "freq_end_hz": float(freqs[-1]),
-        "fc_hz": fc_hz,
-        "pm_deg": pm_deg,
-        "gm_db": gm_db,
-        "f_gm_hz": f_gm_hz,
-        "gain_crossings": gain_crossings,
-        "phase_crossings": phase_crossings,
+        **crossing_metrics(freqs, mag_dbs, phases_unwrapped),
         "points": points,
     }
 
@@ -880,6 +796,8 @@ def analyze_bode(
     if isinstance(source, (tuple, list)):
         if len(source) != 2:
             raise ValueError("Show pair source must be a 2-tuple (num_show_path, den_show_path)")
+        if num is not None or den is not None:
+            raise ValueError("Show pairs take two files, not .f2 column selectors")
         num_name, num_f, num_v = _parse_complex_show(source[0])
         den_name, den_f, den_v = _parse_complex_show(source[1])
         if len(num_f) != len(den_f) or any(
@@ -949,6 +867,8 @@ def analyze_bode(
                 "negate": negate,
             }
         else:
+            if num is not None or den is not None:
+                raise ValueError("Use --den-file for a Show pair; --num/--den select .f2 columns only")
             y_name, f_list, c_list = _parse_complex_show(src_path)
             freqs = f_list
             values = [sign * c for c in c_list]
@@ -961,7 +881,22 @@ def analyze_bode(
 
     bode = _compute_bode_from_points(freqs, values, zout_freq_range=zout_freq_range)
     bode.update(meta)
+    numerator = meta.get("num", meta.get("signal"))
+    divisor = "/" + meta["den"] if meta.get("den") is not None else ""
+    bode["transfer"] = ("-" if negate else "") + numerator + divisor
     return bode
+
+
+def bode_summary(result: Mapping[str, Any], *, limit: int = 8) -> dict[str, Any]:
+    """Compact transport view. Keep primary PM and worst GM even when lists truncate."""
+    summary = {k: v for k, v in result.items() if k != "points"}
+    for name in ("gain", "phase"):
+        key = name + "_crossings"
+        rows = result[key]
+        summary[name + "_crossing_count"] = len(rows)
+        summary[key] = rows[:limit]
+        summary[key + "_truncated"] = len(rows) > limit
+    return summary
 
 
 class _LockInTone:
@@ -1186,11 +1121,15 @@ def analyze_fra(
     if len(freq_list) == 1:
         f0 = freq_list[0]
         h0 = h_values[0]
+        if not cmath.isfinite(h0) or h0 == 0j:
+            raise ValueError(f"Undefined FRA response at {f0:g} Hz")
         mag = abs(h0)
-        mag_db = 20.0 * math.log10(mag) if mag > 0.0 else -300.0
+        mag_db = 20.0 * math.log10(mag)
         phase_deg = math.degrees(cmath.phase(h0))
         bode: dict[str, Any] = {
             "point_count": 1,
+            "margin_warnings": ["single_tone"],
+            "stability_assessed": False,
             "freq_start_hz": f0,
             "freq_end_hz": f0,
             "fc_hz": None,
@@ -1224,6 +1163,7 @@ def analyze_fra(
     bode.update(
         {
             "source_kind": "fra",
+            "transfer": ("-" if negate else "") + output_col + "/" + input_col,
             "path": str(Path(path).resolve()),
             "input_col": input_col,
             "output_col": output_col,
