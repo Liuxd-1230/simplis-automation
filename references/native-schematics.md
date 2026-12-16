@@ -7,8 +7,7 @@ device definitions behind those blocks. Keep those claims separate.
 ## Build and connect
 
 Choose the source file first. Native workflows keep `.sxsch` authoritative;
-netlists and previews are generated outputs. In the optional v2 YAML workflow,
-YAML remains authoritative; import GUI changes before regenerating. For a simulation-only deck, disclose
+netlists and previews are generated outputs. For a simulation-only deck, disclose
 that no editable native source exists. If editing is later requested, reconstruct
 the required topology, then compare its native export with the intended circuit.
 
@@ -20,10 +19,7 @@ boundaries. Space blocks for their port names and parameter text, then route on 
 actual symbol grid. Prefer short orthogonal segments; split wires at intended taps.
 Keep crossings away from pins and wire endpoints unless a junction is intended.
 
-Reuse the optional v2 compiler's pin transforms, orientation, bounding-box/label
-clearance and routing checks when that backend fits. For a fixed small circuit an
-explicit layout is sufficient; the [native examples](../examples/native/README.md)
-reuse its transform. No general autorouter is added.
+Use v4 symbol pin transforms and lint the actual sheet. The [native examples](../examples/native/README.md) use explicit layout, not a general autorouter.
 
 Automatic rows should advance by the previous object's full annotation footprint
 and clearance. Multiplying the current object's height by its list index can make
@@ -84,5 +80,27 @@ runtime, but a returned file alone did not reliably establish a rendered page.
 A PNG/SVG drawn independently may illustrate the design but is not evidence that
 SIMetrix opened the native file.
 
-Strict native-window screenshot hashes and clean-reopen finalization belong to the
-[v2 backend path](v2-workflow.md) when chosen, not every schematic task.
+### Review an isolated series edit (PowerShell, repository root)
+
+Use new directories, with referenced children beside each parent. This example
+adds an editable **InlineCurrentProbe** without redrawing the parent.
+
+```powershell
+$base = "examples/native/acot_buck"
+New-Item -ItemType Directory outputs/probe -ErrorAction Stop
+Copy-Item "$base/*.sxcmp" outputs/probe/
+python scripts/simplis_tools.py schem insert-series "$base/buck_pop_ac.sxsch" --ref VIN1 --pin P --device InlineCurrentProbe --new-ref IPRB_VIN --out outputs/probe/buck-probe.sxsch
+python scripts/simplis_tools.py schem preview "$base/buck_pop_ac.sxsch" --after outputs/probe/buck-probe.sxsch --out-dir outputs/views --live
+```
+
+Omit `--live` to stage a script only. With permission, the live path uses a
+separate 8.40 session on copies, never SaveAs. Save and close other sessions
+first and do not open another during the job. `preview.json` records native
+`before.png` / `after.png` dimensions and hashes. Inspect readability yourself;
+a valid PNG container proves neither non-blank content nor connectivity.
+
+Check `netgraph_diff.intact` and verify VIN1.P → IPRB_VIN.P and
+IPRB_VIN.N → XBUCK.SUPPLY on two distinct nets. For native evidence inspect
+the matching exported netlist for a zero-volt `V$IPRB_VIN` branch; node numbers
+are generated, not a contract. v4 offers no general component-delete or
+automatic reconnection command. Restore the untouched copy to undo the edit.

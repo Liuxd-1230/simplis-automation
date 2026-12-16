@@ -2,8 +2,8 @@
 
 `buck_startup.sxsch` 用于冷启动和负载跃变，`buck_pop_ac.sxsch` 用于预充电后的 POP/AC，
 `buck_line_step.sxsch` 用于 5→18→5 V 输入跃变。
-两个测试入口共用 `buck_core.sxcmp` 及其四个控制子模块。修改电路时编辑这些原生文件。
-YAML 示例用于核对初始拓扑及参数，后续运行不会重新生成或覆盖本目录。
+三个测试入口共用 `buck_core.sxcmp` 及其四个控制子模块。修改电路时编辑这些原生文件。
+在副本中使用原生文件；v4 不需要 YAML 后端。
 
 ## 打开与修改
 
@@ -71,17 +71,30 @@ POP 的触发门在实际导出网表中为 `XBUCK.XPOP.!D_CYCLE`。分析指令
 本次原生层级采用 `<ref>` 网表模板，GUI 自动推测的 `X$XBUCK...` 名称与实际调用名不同。
 修改层级参考名后，应同时核对触发门和 `.INIT` 中的层级名称。
 
-## 真实验证
+## v4 验收（从仓库根目录执行）
 
 ```powershell
-python tests/validate_pop_ac_buck.py --out-dir outputs/my-buck-validation
-python tests/validate_acot_timer.py --out-dir outputs/my-acot-validation
+python scripts/simplis_tools.py acot --live --out-dir outputs/first
 ```
 
-这是按需执行的专项集成测试，会启动真实模拟器；普通单元测试不会启动它。
-测试保存启动、POP、AC、错误触发副本、独立求解器对照、原生网表检查及 CSV 数据。
-原始波形和最终结果受到保护。当前 ACOT 测量见 [器件搭建验证](../../../docs/acot-timer-validation.md)；
-此前固定单稳态版本的排障记录见 [POP/AC 专项诊断](../../../docs/pop-ac-buck-validation.md)。
+要求 Windows、合法安装的 SIMetrix/SIMPLIS 8.40 和 SxCommand。已开会话请自行保存关闭；运行期间不要另开会话。原图及五个子模块不改写。输出目录必须为空或不存在。`--install` 可指定 8.40 根目录。
 
-本目录选用用户器件参考表及匹配安装库的符号，复用公开 YAML 示例的电气拓扑。
-运行时使用安装中的模型库；未附带厂商商业示例工程或模型库文件。
+- `acceptance.json`：原件 SHA-256、版本、两个时间加权均值、返回比、全部交越计数及最差裕度。`ok` 和 `native_accepted` 均为真才表示本例回归通过。1 表示执行或证据失败，2 表示参数或输出目录问题。
+- `baseline/run.json`、`baseline/storage.json`：执行记录及文件登记。`baseline/execution/` 下有 `native-status.txt`、`native.log`、`source/SIMPLIS_Data/buck_pop_ac.net` 和 `vectors/`。
+- 对照范围：186 个 AC 点，1 kHz–5 MHz，仅一个向下的 0 dB 交越，172.684 ± 3 kHz、81.11 ± 2°、18.86 ± 1 dB；POP 平均输出 1.18–1.23 V，电感平均电流 4.9–5.1 A。这是固定示例的回归窗口，不是通用设计规范。
+
+需要重算时，直接使用**这次**的两份复数 Show 文件，不要拿其他版本的 `.f2` 代替：
+
+```powershell
+$v = "outputs/first/baseline/execution/vectors"
+python scripts/simplis_tools.py bode "$v/simplis_ac1_xbuck_xsense_fb_div.txt" --den-file "$v/simplis_ac1_xbuck_xsense_fb.txt" --negate --summary
+```
+
+**可选故障对照**（两次独立启动）：先把副本 `XBUCK.XPOP.VREF` 从 2.5 V 改为 50 V，再从原件创建正常副本。预期 `trigger-50v/run.json` 中同时出现 5020（0–5 V 驱动达不到触发门限）和 5039（因此跳过 AC）。先核对触发节点、方向、门限和实际摆幅，再看周期；加大 `MAX_PERIOD` 不会让 5 V 触发 50 V。
+
+```powershell
+python scripts/simplis_tools.py acot --live --negative-control --out-dir outputs/control
+python scripts/simplis_tools.py diagnose outputs/control/trigger-50v
+```
+
+无模拟器时用 `python scripts/simplis_tools.py acot --offline --out-dir outputs/replay`。这是旧版固定单稳态 Buck 数据回放（约 179.83 kHz），不是当前 ACOT 运行。更多历史数据见 [ACOT 定时器记录](../../../docs/acot-timer-validation.md) 和 [旧版排障](../../../docs/pop-ac-buck-validation.md)。两份记录中的 v2 验证脚本不能在 v4 直接运行。

@@ -37,13 +37,7 @@ RC 从零初始电压开始，时间常数为 `RC = 1 ms`。反馈示例满足
 原生导出的网表检查包括：RC 串并联节点、两个子电路定义、父子端口顺序和反馈极性。
 原生预览经过人工查看。现有 v2 的引脚坐标变换被复用，未增加通用自动布线器。
 
-重新生成固定示例需要可选后端依赖：
+## v4 验收入口
 
-```powershell
-python -m pip install -e .
-python scripts/build_native_examples.py --out-dir <new-example-directory>
-python tests/validate_v3_native.py --gui <SIMetrix.exe> --solver <simplis.exe> --out-dir <fresh-check-directory>
-```
-
-验证命令只打开任务目录副本，并以不带 `/i` 的方式启动独立实例。它不覆盖仓库示例，
-不关闭其他用户窗口。生成器只处理这里两个明确布局的示例，不提供任意网表自动还原。
+旧的 v2/v3 生成器和验证脚本不作为 v4 入口。见 [Buck 实机验收](acot_buck/README.md)。
+普通单元测试及 `acot --offline` 都不会启动 SIMetrix；仅 `acot --live` 在新的输出目录中运行本例副本。

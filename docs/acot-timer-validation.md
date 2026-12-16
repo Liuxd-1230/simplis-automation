@@ -1,5 +1,7 @@
 # 器件搭建的 ACOT 示例验证
 
+> 历史记录：下文旧验证命令依赖已归档的 v2 后端。当前 v4 请从[原生 ACOT 验收](../examples/native/acot_buck/README.md)进入，不要用旧脚本验证当前主干。
+
 日期：2026-10-23。SIMetrix GUI 8.40.0.2，SIMPLIS 8.40.0.25254。
 权威源文件在 [原生 Buck 示例](../examples/native/acot_buck/README.md)。
 8.30 尚未进行本例实机验证。

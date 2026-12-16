@@ -219,6 +219,12 @@ def _cmd_schem(args: argparse.Namespace) -> int:
     )
 
     sub = args.schem_cmd
+    if sub == "preview":
+        from .preview import preview
+
+        result = preview(args.file, args.out_dir, after=args.after, live=args.live, install=args.install)
+        _emit(result)
+        return 0 if result["ok"] else 1
     if sub == "inspect":
         _emit(inspect_schematic(args.file))
         return 0
@@ -320,6 +326,14 @@ def _cmd_batch(args: argparse.Namespace) -> int:
     return 0 if res.get("all_completed") else 1
 
 
+def _cmd_acot(args: argparse.Namespace) -> int:
+    from .acot import run_acot
+
+    result = run_acot(args.out_dir, live=args.live, negative_control=args.negative_control, install=args.install)
+    _emit(result)
+    return 0 if result["ok"] else 1
+
+
 def _cmd_native(args: argparse.Namespace) -> int:
     from .native_runner import run_native
     from .runtime import resolve_runtime
@@ -381,7 +395,7 @@ def _cmd_measure(args: argparse.Namespace) -> int:
 
 
 def _cmd_bode(args: argparse.Namespace) -> int:
-    from .measurements import analyze_bode
+    from .measurements import analyze_bode, bode_summary
 
     source: Any = (args.file, args.den_file) if args.den_file else args.file
     zrange = (_q(args.zout_fmin), _q(args.zout_fmax)) if (args.zout_fmin and args.zout_fmax) else None
@@ -392,7 +406,7 @@ def _cmd_bode(args: argparse.Namespace) -> int:
         negate=args.negate,
         zout_freq_range=zrange,
     )
-    _emit(res)
+    _emit(bode_summary(res) if args.summary else res)
     return 0
 
 
@@ -647,6 +661,14 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("file")
     sp.set_defaults(handler=_cmd_schem)
 
+    sp = ssub.add_parser("preview", help="Stage native PNG script for review; --live launches 8.40")
+    sp.add_argument("file")
+    sp.add_argument("--after", help="Optional edited .sxsch for a second PNG in the same session")
+    sp.add_argument("--out-dir", required=True)
+    sp.add_argument("--live", action="store_true", help="Use an isolated SIMetrix process on staged copies")
+    sp.add_argument("--install")
+    sp.set_defaults(handler=_cmd_schem)
+
     sp = ssub.add_parser("lint")
     sp.add_argument("file")
     sp.set_defaults(handler=_cmd_schem)
@@ -698,6 +720,16 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("after")
     sp.add_argument("--allow", help="Comma-separated net names expected to change")
     sp.set_defaults(handler=_cmd_schem)
+
+    p = sub.add_parser("acot", help="Repository Buck: archived parser replay OR opt-in 8.40 POP+AC")
+    mode = p.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--offline", action="store_true", help="Read the old .f2 fixture; no GUI or solver")
+    mode.add_argument("--live", action="store_true", help="Launch SIMetrix 8.40 on a staged copy")
+    p.add_argument("--out-dir", required=True, help="New or empty directory for acceptance.json and evidence")
+    p.add_argument("--install", help="Live only: 8.40 installation root or executable")
+    p.add_argument("--negative-control", action="store_true",
+                   help="Live only: first expect 5020/5039 on a separate 50 V trigger copy")
+    p.set_defaults(handler=_cmd_acot)
 
     # run / batch / native
     p = sub.add_parser("run", help="Run standalone SIMPLIS deck with relative dependency staging and budget guard")
@@ -754,7 +786,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--den-file", help="Optional second complex Show file for denominator")
     p.add_argument("--num")
     p.add_argument("--den")
-    p.add_argument("--negate", action="store_true", default=False)
+    p.add_argument("--negate", action=argparse.BooleanOptionalAction, default=False,
+                   help="Negate the transfer (CLI default: no); verify the injection polarity")
+    p.add_argument("--summary", action="store_true", help="Omit points; show counts and up to 8 contacts per list")
     p.add_argument("--zout-fmin")
     p.add_argument("--zout-fmax")
     p.set_defaults(handler=_cmd_bode)

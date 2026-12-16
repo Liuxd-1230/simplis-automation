@@ -35,13 +35,23 @@ _RULES: tuple[DiagnosticRule, ...] = (
             "POP trigger, or insufficient startup transient time."
         ),
         suggested_fixes=(
-            "Verify the POP trigger device is connected to a clean switching node (e.g. gate drive or SW).",
-            "Check THRESHOLD and triggering edge (rising/falling) against the actual node swing.",
-            "Increase MAX_PERIOD (e.g. 2x-5x switching period) or add a short pre-POP transient / .IC.",
-            "Run a short .TRAN first to confirm the power stage is switching normally.",
+            "Check TRIG_GATE connectivity, edge and VREF/threshold against the actual swing. "
+            "In the ACOT example XBUCK.XPOP.VREF is 2.5 V; 50 V cannot trigger on a 0–5 V gate.",
+            "Use a short transient to verify switching, initial conditions and the interval between valid edges.",
+            "Only increase MAX_PERIOD if valid edges are farther apart than the configured window.",
         ),
         error_ids=("5020",),
         patterns=(re.compile(r"without registering the\s+triggering condition", re.I | re.S),),
+    ),
+    DiagnosticRule(
+        code="AC_SKIPPED_AFTER_POP",
+        severity="error",
+        summary="AC skipped because POP did not converge",
+        root_cause="AC requires a periodic operating point. This message is a consequence, not the POP cause.",
+        suggested_fixes=(
+            "Inspect the preceding POP errors and .dbg log. Resolve POP before retrying AC or interpreting margins.",
+        ),
+        error_ids=("5039",),
     ),
     DiagnosticRule(
         code="MISSING_END_1014",
@@ -145,7 +155,7 @@ _RULES: tuple[DiagnosticRule, ...] = (
             "Inspect the generated .net / .NODE_MAP table to confirm exact node naming.",
         ),
         patterns=(
-            re.compile(r"\.NODE_MAP.*(?:#|invalid|unknown|not found|syntax|error)", re.I),
+            re.compile(r"\.NODE_MAP.*(?:invalid|unknown|not found|syntax|error)", re.I),
             re.compile(r"node\s+['\"]?[A-Za-z_][A-Za-z0-9_.]*['\"]?\s+(?:not found|does not exist).*#", re.I),
             re.compile(r"missing\s+['\"]?#['\"]?\s+prefix", re.I),
         ),
@@ -352,6 +362,8 @@ def diagnose_run(run_dir: str | Path) -> dict[str, Any]:
     """Scan a simulation run directory and produce structured root-cause diagnostics."""
 
     root = Path(run_dir).resolve()
+    if not root.is_dir():
+        raise ValueError(f"Expected an existing run directory, not a file or missing path: {root}")
     files = _collect_diagnostic_files(root)
     findings: list[dict[str, Any]] = []
     seen_keys: set[tuple[str, str | None, str]] = set()
@@ -426,6 +438,11 @@ def diagnose_run(run_dir: str | Path) -> dict[str, Any]:
     if missing_psp is not None and not any(f["code"] == "MISSING_PSP_NPT_OR_T2" for f in findings):
         _add(missing_psp)
 
+    # A skipped AC analysis is not an independent trigger diagnosis, even
+    # if its log happens to sort first. Do not infer 5020 from 5039 alone.
+    for finding in findings:
+        finding["role"] = "consequence" if finding["code"] == "AC_SKIPPED_AFTER_POP" else "diagnostic"
+    primary = next((f for f in findings if f["severity"] == "error" and f["role"] != "consequence"), None)
     error_count = sum(1 for f in findings if f["severity"] == "error")
     warning_count = sum(1 for f in findings if f["severity"] == "warning")
     return {
@@ -434,6 +451,10 @@ def diagnose_run(run_dir: str | Path) -> dict[str, Any]:
         "error_count": error_count,
         "warning_count": warning_count,
         "scanned_files": [p.relative_to(root).as_posix() for p in files],
+        "primary_error_code": primary["code"] if primary else None,
+        "next_step": primary["suggested_fixes"][0] if primary else (
+            findings[0]["suggested_fixes"][0] if findings else None
+        ),
         "error_ids": error_ids,
         "findings": findings,
     }

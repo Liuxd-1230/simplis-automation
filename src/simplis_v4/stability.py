@@ -20,6 +20,7 @@ from dataclasses import dataclass
 import math
 from typing import Any, Callable, Mapping, Sequence
 
+from ._margins import crossing_metrics
 from .errors import ValidationError
 
 Number = float | complex
@@ -939,44 +940,6 @@ def _unwrap_phases_deg(wrapped_deg: Sequence[float]) -> list[float]:
     return out
 
 
-def _wrap_deg(angle_deg: float) -> float:
-    val = ((angle_deg + 180.0) % 360.0) - 180.0
-    if val <= -180.0:
-        val += 360.0
-    return val
-
-
-def _refine_bisect_log(
-    fn: Callable[[float], float],
-    f_lo: float,
-    f_hi: float,
-    v_lo: float,
-    v_hi: float,
-    iterations: int = 24,
-) -> float:
-    """Refine a bracketed sign change in log-frequency space."""
-    lo_l = math.log10(f_lo)
-    hi_l = math.log10(f_hi)
-    a, b = lo_l, hi_l
-    fa, fb = v_lo, v_hi
-    if abs(fa) <= 1e-12:
-        return f_lo
-    if abs(fb) <= 1e-12:
-        return f_hi
-    for _ in range(iterations):
-        mid = 0.5 * (a + b)
-        fm = fn(10.0 ** mid)
-        if not math.isfinite(fm):
-            break
-        if abs(fm) < 1e-9 or abs(b - a) < 1e-9:
-            return 10.0 ** mid
-        if (fa > 0.0 and fm > 0.0) or (fa < 0.0 and fm < 0.0):
-            a, fa = mid, fm
-        else:
-            b, fb = mid, fm
-    return 10.0 ** (0.5 * (a + b))
-
-
 def bode_eval(
     tf_or_callable: TransferFunctionS | TransferFunctionZ | Callable[[float], complex],
     freqs_hz: Sequence[float],
@@ -991,7 +954,6 @@ def bode_eval(
         raise ValidationError("All frequencies in freqs_hz must be finite and > 0")
 
     fn = _as_freq_callable(tf_or_callable)
-    responses: list[complex] = []
     mag_lin: list[float] = []
     mag_db: list[float] = []
     phase_wrapped: list[float] = []
@@ -999,7 +961,8 @@ def bode_eval(
 
     for f in freqs:
         h = complex(fn(f))
-        responses.append(h)
+        if not cmath.isfinite(h) or h == 0j:
+            raise ValidationError(f"Undefined Bode response at {f:g} Hz")
         m = abs(h)
         mag_lin.append(m)
         mag_db.append(20.0 * math.log10(max(m, 1e-300)))
@@ -1015,114 +978,7 @@ def bode_eval(
     ms_db = 20.0 * math.log10(ms_val) if math.isfinite(ms_val) and ms_val > 0.0 else math.inf
     ms_freq_hz = freqs[ms_idx]
 
-    # 1) All 0 dB gain crossings (log-freq interpolation + exact bisection refinement)
-    gain_crossings: list[dict[str, Any]] = []
-    seen_fc: list[float] = []
-    for i in range(len(freqs) - 1):
-        m0, m1 = mag_db[i], mag_db[i + 1]
-        if (m0 >= 0.0 > m1) or (m0 <= 0.0 < m1) or (m0 == 0.0):
-            f0, f1 = freqs[i], freqs[i + 1]
-            if m0 == 0.0:
-                fc = f0
-                ph_u = phase_unwrapped[i]
-            else:
-                fc = _refine_bisect_log(
-                    lambda f: 20.0 * math.log10(max(abs(complex(fn(f))), 1e-300)),
-                    f0,
-                    f1,
-                    m0,
-                    m1,
-                )
-                # Keep unwrapped branch continuous with segment endpoints.
-                h_fc = complex(fn(fc))
-                ph_raw = math.degrees(cmath.phase(h_fc))
-                frac = (math.log10(fc) - math.log10(f0)) / max(1e-15, math.log10(f1) - math.log10(f0))
-                ph_interp = phase_unwrapped[i] + frac * (phase_unwrapped[i + 1] - phase_unwrapped[i])
-                ph_u = ph_interp + (((ph_raw - ph_interp + 180.0) % 360.0) - 180.0)
-            if any(abs(fc - prev) <= 1e-6 * max(fc, prev) for prev in seen_fc):
-                continue
-            seen_fc.append(fc)
-            slope_sign = "falling" if m1 < m0 else "rising"
-            pm_deg = 180.0 + ph_u
-            gain_crossings.append(
-                {
-                    "freq_hz": float(fc),
-                    "phase_unwrapped_deg": float(ph_u),
-                    "phase_wrapped_deg": float(_wrap_deg(ph_u)),
-                    "pm_deg": float(pm_deg),
-                    "direction": slope_sign,
-                }
-            )
-    # Check exact 0 dB on last point if not already recorded.
-    if mag_db[-1] == 0.0 and not any(abs(freqs[-1] - prev) <= 1e-6 * freqs[-1] for prev in seen_fc):
-        ph_u = phase_unwrapped[-1]
-        gain_crossings.append(
-            {
-                "freq_hz": float(freqs[-1]),
-                "phase_unwrapped_deg": float(ph_u),
-                "phase_wrapped_deg": float(_wrap_deg(ph_u)),
-                "pm_deg": float(180.0 + ph_u),
-                "direction": "falling" if len(mag_db) > 1 and mag_db[-1] < mag_db[-2] else "flat",
-            }
-        )
-
-    # Primary crossover: highest-frequency falling 0 dB crossing (or last crossing if none falling).
-    falling = [c for c in gain_crossings if c["direction"] == "falling"]
-    primary_gc = falling[-1] if falling else (gain_crossings[-1] if gain_crossings else None)
-    fc_hz = primary_gc["freq_hz"] if primary_gc else None
-    pm_deg = primary_gc["pm_deg"] if primary_gc else None
-
-    # 2) All odd-180 deg phase crossings (-180, -540, +180, ...) & global minimum GM
-    phase_crossings: list[dict[str, Any]] = []
-    seen_pc: list[float] = []
-    for i in range(len(freqs) - 1):
-        p0, p1 = phase_unwrapped[i], phase_unwrapped[i + 1]
-        if p0 == p1:
-            continue
-        p_lo, p_hi = (p0, p1) if p0 < p1 else (p1, p0)
-        # Find all integers k such that (2k + 1) * 180 lies in [p_lo, p_hi].
-        k_start = math.ceil((p_lo / 180.0 - 1.0) / 2.0)
-        k_end = math.floor((p_hi / 180.0 - 1.0) / 2.0)
-        f0, f1 = freqs[i], freqs[i + 1]
-        l0, l1 = math.log10(f0), math.log10(f1)
-        for k in range(k_start, k_end + 1):
-            target_deg = (2 * k + 1) * 180.0
-            frac = (target_deg - p0) / (p1 - p0)
-            if not (0.0 <= frac <= 1.0):
-                continue
-
-            def _phase_err(freq: float, _p0: float = p0, _p1: float = p1, _t: float = target_deg) -> float:
-                h_val = complex(fn(freq))
-                ph_raw = math.degrees(cmath.phase(h_val))
-                fr = (math.log10(freq) - l0) / max(1e-15, l1 - l0)
-                est = _p0 + fr * (_p1 - _p0)
-                unwrapped = est + (((ph_raw - est + 180.0) % 360.0) - 180.0)
-                return unwrapped - _t
-
-            f_pc = _refine_bisect_log(_phase_err, f0, f1, p0 - target_deg, p1 - target_deg)
-            if any(abs(f_pc - prev) <= 1e-6 * max(f_pc, prev) for prev in seen_pc):
-                continue
-            seen_pc.append(f_pc)
-            m_pc = 20.0 * math.log10(max(abs(complex(fn(f_pc))), 1e-300))
-            gm_val = -m_pc
-            phase_crossings.append(
-                {
-                    "freq_hz": float(f_pc),
-                    "target_phase_deg": float(target_deg),
-                    "mag_db": float(m_pc),
-                    "gm_db": float(gm_val),
-                }
-            )
-
-    phase_crossings.sort(key=lambda item: item["freq_hz"])
-    if phase_crossings:
-        min_gm_entry = min(phase_crossings, key=lambda item: item["gm_db"])
-        gm_db: float | None = min_gm_entry["gm_db"]
-        gm_freq_hz: float | None = min_gm_entry["freq_hz"]
-    else:
-        gm_db = None
-        gm_freq_hz = None
-
+    margins = crossing_metrics(freqs, mag_db, phase_unwrapped, evaluate=fn)
     return {
         "freqs_hz": freqs,
         "mag_lin": mag_lin,
@@ -1130,12 +986,8 @@ def bode_eval(
         "phase_wrapped_deg": phase_wrapped,
         "phase_unwrapped_deg": phase_unwrapped,
         "phase_deg": phase_unwrapped,
-        "gain_crossings": gain_crossings,
-        "fc_hz": fc_hz,
-        "pm_deg": pm_deg,
-        "phase_crossings": phase_crossings,
-        "gm_db": gm_db,
-        "gm_freq_hz": gm_freq_hz,
+        **margins,
+        "gm_freq_hz": margins["f_gm_hz"],  # historical analytical spelling
         "Ms": ms_val,
         "Ms_db": float(ms_db),
         "Ms_freq_hz": float(ms_freq_hz),
@@ -1247,6 +1099,8 @@ def lco_criterion(
 
 def _normalize_bode_track(track: Mapping[str, Any] | Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     if isinstance(track, Mapping):
+        if "points" not in track and "freqs_hz" not in track:
+            raise ValidationError("Track comparison needs full Bode points, not a summary")
         if "points" in track and "freqs_hz" not in track:
             rows = sorted(track["points"], key=lambda r: float(r["freq_hz"]))
             freqs = [float(r["freq_hz"]) for r in rows]
@@ -1283,6 +1137,7 @@ def _normalize_bode_track(track: Mapping[str, Any] | Sequence[Mapping[str, Any]]
         "phase_deg": [phases[i] for i in order],
         "fc_hz": fc_hz,
         "pm_deg": pm_deg,
+        "pm_convention": track.get("pm_convention") if isinstance(track, Mapping) else None,
         "gm_db": gm_db,
     }
 
@@ -1469,11 +1324,16 @@ def _compare_pair(
         if (meas.get("fc_hz") is not None and ref.get("fc_hz") is not None)
         else None
     )
-    delta_pm = (
-        (meas["pm_deg"] - ref["pm_deg"])
-        if (meas.get("pm_deg") is not None and ref.get("pm_deg") is not None)
-        else None
-    )
+    # Never silently re-interpret a cached 180+unwrapped phase as a local
+    # margin, even if its number happens to fall in the principal range.
+    delta_pm = None
+    if meas.get("pm_deg") is None or ref.get("pm_deg") is None:
+        pm_comparison = "missing_margin"
+    elif meas.get("pm_convention") != "signed_local_v1" or ref.get("pm_convention") != "signed_local_v1":
+        pm_comparison = "incompatible_or_legacy_margin; regenerate both tracks"
+    else:
+        pm_comparison = "signed_local_v1"
+        delta_pm = meas["pm_deg"] - ref["pm_deg"]
     delta_gm = (
         (meas["gm_db"] - ref["gm_db"])
         if (meas.get("gm_db") is not None and ref.get("gm_db") is not None)
@@ -1497,6 +1357,7 @@ def _compare_pair(
         "delay_r2": float(delay_r2),
         "residual_phase_rms_deg": float(residual_ph_rms),
         "delta_fc_hz": float(delta_fc) if delta_fc is not None else None,
+        "pm_comparison": pm_comparison,
         "delta_pm_deg": float(delta_pm) if delta_pm is not None else None,
         "delta_gm_db": float(delta_gm) if delta_gm is not None else None,
         "attributions": attributions,
