@@ -11,7 +11,7 @@ dependencies = []
 
 [project.optional-dependencies]
 plot = ["matplotlib>=3.8", "Pillow>=10.0"]
-mcp = ["mcp>=1.0"]
+mcp = ["mcp>=1.0,<2"]
 
 [project.scripts]
 simplis = "simplis_v4.cli:main"
