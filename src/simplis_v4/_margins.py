@@ -171,6 +171,7 @@ def crossing_metrics(
         "gain_crossings": gain,
         "phase_crossings": phase,
         "margin_warnings": sorted(warnings),
+        "pm_convention": "signed_local_v1",
         "margin_basis": "Signed local PM at highest falling unity crossing (else last rising); "
                         "minimum GM at any negative-axis contact in band. Verify injection sign for 1+T.",
         "stability_assessed": False,

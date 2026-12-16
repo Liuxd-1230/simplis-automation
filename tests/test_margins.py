@@ -11,7 +11,7 @@ import unittest
 
 from simplis_v4.cli import main
 from simplis_v4.measurements import _compute_bode_from_points, analyze_bode
-from simplis_v4.stability import bode_eval
+from simplis_v4.stability import bode_eval, compare_stability_tracks
 
 
 def polar(db, degrees):
@@ -77,6 +77,18 @@ class MarginTests(unittest.TestCase):
         self.assertAlmostEqual(theory["gm_db"], -18, places=5)
         self.assertAlmostEqual(theory["gm_freq_hz"], 10 ** .1, places=5)
         self.assertAlmostEqual(theory["gain_crossings"][0]["phase_unwrapped_deg"], 225)
+
+    def test_mixed_legacy_comparison_never_emits_spurious_360_delta(self):
+        data = measured([1, -1, -2], [-110, -120, -130])
+        old = dict(data, pm_deg=data["pm_deg"] + 360)
+        del old["pm_convention"]
+        pair = compare_stability_tracks(data, old)["comparisons"]["theory_vs_pop_ac"]
+        self.assertIsNone(pair["delta_pm_deg"])
+        self.assertIn("legacy", pair["pm_comparison"])
+        self.assertAlmostEqual(pair["rms_phase_deg"], 0)
+        pair = compare_stability_tracks(data, data)["comparisons"]["theory_vs_pop_ac"]
+        self.assertAlmostEqual(pair["delta_pm_deg"], 0)
+        self.assertIsNone(bode_eval(lambda f: 1j, [1.0])["fc_hz"])
 
     def test_all_crossings_and_highest_falling_primary(self):
         data = measured([5, -5, 5, -5, 5], [-170, -190, -160, -170, -175])

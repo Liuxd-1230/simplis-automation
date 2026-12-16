@@ -1099,6 +1099,8 @@ def lco_criterion(
 
 def _normalize_bode_track(track: Mapping[str, Any] | Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     if isinstance(track, Mapping):
+        if "points" not in track and "freqs_hz" not in track:
+            raise ValidationError("Track comparison needs full Bode points, not a summary")
         if "points" in track and "freqs_hz" not in track:
             rows = sorted(track["points"], key=lambda r: float(r["freq_hz"]))
             freqs = [float(r["freq_hz"]) for r in rows]
@@ -1135,6 +1137,7 @@ def _normalize_bode_track(track: Mapping[str, Any] | Sequence[Mapping[str, Any]]
         "phase_deg": [phases[i] for i in order],
         "fc_hz": fc_hz,
         "pm_deg": pm_deg,
+        "pm_convention": track.get("pm_convention") if isinstance(track, Mapping) else None,
         "gm_db": gm_db,
     }
 
@@ -1321,11 +1324,16 @@ def _compare_pair(
         if (meas.get("fc_hz") is not None and ref.get("fc_hz") is not None)
         else None
     )
-    delta_pm = (
-        (meas["pm_deg"] - ref["pm_deg"])
-        if (meas.get("pm_deg") is not None and ref.get("pm_deg") is not None)
-        else None
-    )
+    # Never silently re-interpret a cached 180+unwrapped phase as a local
+    # margin, even if its number happens to fall in the principal range.
+    delta_pm = None
+    if meas.get("pm_deg") is None or ref.get("pm_deg") is None:
+        pm_comparison = "missing_margin"
+    elif meas.get("pm_convention") != "signed_local_v1" or ref.get("pm_convention") != "signed_local_v1":
+        pm_comparison = "incompatible_or_legacy_margin; regenerate both tracks"
+    else:
+        pm_comparison = "signed_local_v1"
+        delta_pm = meas["pm_deg"] - ref["pm_deg"]
     delta_gm = (
         (meas["gm_db"] - ref["gm_db"])
         if (meas.get("gm_db") is not None and ref.get("gm_db") is not None)
@@ -1349,6 +1357,7 @@ def _compare_pair(
         "delay_r2": float(delay_r2),
         "residual_phase_rms_deg": float(residual_ph_rms),
         "delta_fc_hz": float(delta_fc) if delta_fc is not None else None,
+        "pm_comparison": pm_comparison,
         "delta_pm_deg": float(delta_pm) if delta_pm is not None else None,
         "delta_gm_db": float(delta_gm) if delta_gm is not None else None,
         "attributions": attributions,
