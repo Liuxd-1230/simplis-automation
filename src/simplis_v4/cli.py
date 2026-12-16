@@ -320,6 +320,14 @@ def _cmd_batch(args: argparse.Namespace) -> int:
     return 0 if res.get("all_completed") else 1
 
 
+def _cmd_acot(args: argparse.Namespace) -> int:
+    from .acot import run_acot
+
+    result = run_acot(args.out_dir, live=args.live, negative_control=args.negative_control, install=args.install)
+    _emit(result)
+    return 0 if result["ok"] else 1
+
+
 def _cmd_native(args: argparse.Namespace) -> int:
     from .native_runner import run_native
     from .runtime import resolve_runtime
@@ -698,6 +706,16 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("after")
     sp.add_argument("--allow", help="Comma-separated net names expected to change")
     sp.set_defaults(handler=_cmd_schem)
+
+    p = sub.add_parser("acot", help="Repository Buck: archived parser replay OR opt-in 8.40 POP+AC")
+    mode = p.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--offline", action="store_true", help="Read the old .f2 fixture; no GUI or solver")
+    mode.add_argument("--live", action="store_true", help="Launch SIMetrix 8.40 on a staged copy")
+    p.add_argument("--out-dir", required=True, help="New or empty directory for acceptance.json and evidence")
+    p.add_argument("--install", help="Live only: 8.40 installation root or executable")
+    p.add_argument("--negative-control", action="store_true",
+                   help="Live only: first expect 5020/5039 on a separate 50 V trigger copy")
+    p.set_defaults(handler=_cmd_acot)
 
     # run / batch / native
     p = sub.add_parser("run", help="Run standalone SIMPLIS deck with relative dependency staging and budget guard")

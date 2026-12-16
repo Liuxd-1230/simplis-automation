@@ -27,3 +27,5 @@ jobs:
           python -m pip install --no-deps -e .
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           simplis --help
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          simplis acot --offline --out-dir outputs/ci-fixture

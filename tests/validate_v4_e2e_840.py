@@ -19,8 +19,8 @@ from simplis_v4.deck_runner import run_deck
 from simplis_v4.design_calc import size_buck, synthesize_compensator
 from simplis_v4.diagnostics import diagnose_run
 from simplis_v4.layout_engine import SheetAssembler, lint_schematic
-from simplis_v4.measurements import analyze_bode, analyze_fra, measure_t2
-from simplis_v4.native_runner import run_native
+from simplis_v4.measurements import analyze_fra, measure_t2
+from simplis_v4.acot import run_acot
 from simplis_v4.run_storage import compress_run
 from simplis_v4.runtime import resolve_runtime
 from simplis_v4.stability import bode_eval, closed_loop_z, compare_stability_tracks, lco_criterion, zoh_buck_plant_z
@@ -170,33 +170,10 @@ def run_validation(out_root: Path, *, run_gui: bool = True) -> dict:
 
     # 5. Live Multi-Group Native SIMetrix/SIMPLIS 8.40 Run (POP + AC in ONE launch!)
     if run_gui:
-        buck_src = ROOT / "examples/native/acot_buck/buck_pop_ac.sxsch"
-        native_run_dir = out_root / "run_native_pop_ac"
-        nres = run_native(
-            buck_src,
-            native_run_dir,
-            group_vectors={
-                "simplis_pop1": ["#VOUT", "IPRB_LOAD#P"],
-                "simplis_ac1": ["XBUCK.XSENSE.#FB_DIV", "XBUCK.XSENSE.#FB"],
-            },
-            timeout=120,
-        )
-        assert nres["completed"], f"Multi-group native POP+AC run failed: {nres}"
-        # Run Bode on exported complex Show vectors
-        ac_files = {v["vector"]: native_run_dir / v["file"] for v in nres["vectors"] if v["group"] == "simplis_ac1"}
-        bode_live = analyze_bode(
-            (ac_files["XBUCK.XSENSE.#FB_DIV"], ac_files["XBUCK.XSENSE.#FB"]),
-            negate=True,
-        )
-        assert 100e3 < bode_live["fc_hz"] < 300e3 and bode_live["pm_deg"] > 45.0
-        report["checks"]["live_native_multigroup_pop_ac"] = {
-            "ok": True,
-            "groups_exported": sorted({v["group"] for v in nres["vectors"]}),
-            "fc_hz": round(bode_live["fc_hz"], 1),
-            "pm_deg": round(bode_live["pm_deg"], 2),
-            "global_min_gm_db": round(bode_live["gm_db"], 2) if bode_live["gm_db"] is not None else None,
-            "phase_crossing_count": len(bode_live["phase_crossings"]),
-        }
+        acceptance = run_acot(out_root / "run_native_pop_ac", live=True)
+        report["checks"]["live_native_multigroup_pop_ac"] = acceptance
+        if not acceptance["ok"]:
+            raise RuntimeError(f"Native POP+AC acceptance failed: {acceptance}")
 
     report["all_ok"] = all(c["ok"] for c in report["checks"].values())
     (out_root / "v4_validation_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
