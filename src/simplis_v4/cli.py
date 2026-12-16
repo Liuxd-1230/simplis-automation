@@ -219,6 +219,12 @@ def _cmd_schem(args: argparse.Namespace) -> int:
     )
 
     sub = args.schem_cmd
+    if sub == "preview":
+        from .preview import preview
+
+        result = preview(args.file, args.out_dir, after=args.after, live=args.live, install=args.install)
+        _emit(result)
+        return 0 if result["ok"] else 1
     if sub == "inspect":
         _emit(inspect_schematic(args.file))
         return 0
@@ -653,6 +659,14 @@ def build_parser() -> argparse.ArgumentParser:
     ssub = p.add_subparsers(dest="schem_cmd", required=True)
     sp = ssub.add_parser("inspect")
     sp.add_argument("file")
+    sp.set_defaults(handler=_cmd_schem)
+
+    sp = ssub.add_parser("preview", help="Stage native PNG script for review; --live launches 8.40")
+    sp.add_argument("file")
+    sp.add_argument("--after", help="Optional edited .sxsch for a second PNG in the same session")
+    sp.add_argument("--out-dir", required=True)
+    sp.add_argument("--live", action="store_true", help="Use an isolated SIMetrix process on staged copies")
+    sp.add_argument("--install")
     sp.set_defaults(handler=_cmd_schem)
 
     sp = ssub.add_parser("lint")
