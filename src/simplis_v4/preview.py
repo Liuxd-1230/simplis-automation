@@ -49,6 +49,8 @@ def preview(source: str | Path, out: str | Path, *, after: str | Path | None = N
         sheets["after"] = Path(after).resolve()
     if any(path.suffix.casefold() != ".sxsch" for path in sheets.values()):
         raise ValueError("Preview a top-level .sxsch, not a .sxcmp; keep each hierarchy beside its sheet.")
+    if any(c in str(out) for c in ('"', "'", "\r", "\n", "{", "}")):
+        raise ValueError("Unsupported characters in SIMetrix script or output path")
     root = fresh_directory(Path(out))
     script = root / "preview.sxscr"
     status = root / "preview-status.txt"

@@ -1,8 +1,8 @@
 """Pure-stdlib streaming power-electronics waveform measurements, Bode & Lock-In FRA.
 
-Transient metrics read plain text and gzip in O(1) memory (O(K) for K-tone
-FRA); Bode retains O(N) frequency points for inspection while preserving SIMPLIS repeated timestamps
-(switch discontinuities) and using Kahan compensated integration.
+Transient metrics preserve repeated SIMPLIS timestamps (switch discontinuities)
+and use compensated integration in O(1) memory. K-tone FRA uses O(K) memory.
+Bode retains O(N) frequency points for inspection. Plain text and gzip supported.
 """
 
 from __future__ import annotations
